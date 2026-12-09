@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Banana Clicker Multijugador</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Estilos base y respaldos visuales por si falla la CDN */
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            transition: background 0.6s ease, color 0.4s ease;
+            overflow-x: hidden;
+        }
+        .font-game {
+            font-family: 'Fredoka', 'Inter', sans-serif;
+        }
+
+        /* Temas visuales Día y Noche */
+        body.theme-day {
+            background: linear-gradient(135deg, #fef9c3 0%, #fde047 50%, #facc15 100%);
+            color: #1e293b;
+        }
+        body.theme-night {
+            background: radial-gradient(circle at center, #1e1b4b 0%, #090d16 100%);
+            color: #f8fafc;
+        }
+
+        /* Animaciones de la Banana Central */
+        @keyframes floatDay {
+            0%, 100% { transform: translateY(0px) rotate(-2deg); }
+            50% { transform: translateY(-10px) rotate(2deg); }
+        }
+        @keyframes wildNight {
+            0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+            20% { transform: translate(-24px, 16px) rotate(-14deg) scale(1.07); }
+            40% { transform: translate(26px, -18px) rotate(15deg) scale(0.94); }
+            60% { transform: translate(-20px, -20px) rotate(-10deg) scale(1.06); }
+            80% { transform: translate(22px, 14px) rotate(12deg) scale(0.96); }
+            100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+        }
+        @keyframes calmNight {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            50% { transform: translate(0, -4px) rotate(1.5deg); }
+        }
+        .banana-day { animation: floatDay 3s ease-in-out infinite; }
+        .banana-night-wild { animation: wildNight 0.9s ease-in-out infinite; }
+        .banana-night-calm { animation: calmNight 3.2s ease-in-out infinite; }
+        .banana-clicked { transform: scale(0.88) !important; transition: transform 0.06s ease; }
+
+        /* Texto flotante al hacer clic */
+        @keyframes floatUpFade {
+            0% { opacity: 1; transform: translate(-50%, 0) scale(0.9); }
+            100% { opacity: 0; transform: translate(-50%, -85px) scale(1.25); }
+        }
+        .floating-text {
+            position: fixed;
+            pointer-events: none;
+            font-family: 'Fredoka', sans-serif;
+            font-weight: 700;
+            z-index: 9999;
+            animation: floatUpFade 0.85s ease-out forwards;
+            text-shadow: 0 2px 6px rgba(0,0,0,0.35);
+        }
+
+        /* Bananas cayendo en la Lluvia de Bananas */
+        @keyframes fallDown {
+            0% { transform: translateY(-60px) rotate(0deg); opacity: 1; }
+            90% { opacity: 1; }
+            100% { transform: translateY(105vh) rotate(360deg); opacity: 0; }
+        }
+        .falling-banana {
+            position: fixed;
+            top: -50px;
+            z-index: 9000;
+            cursor: pointer;
+            font-size: 2.2rem;
+            user-select: none;
+            animation: fallDown 4.2s linear forwards;
+            filter: drop-shadow(0 4px 8px rgba(0,0,0,0.3));
+        }
+
+        /* Barra de desplazamiento personalizada */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.06); border-radius: 8px; }
+        ::-webkit-scrollbar-thumb { background: rgba(234, 179, 8, 0.55); border-radius: 8px; }
+    </style>
+</head>
+<body class="theme-day">
+
+    <!-- BANNER DE AVISO TÉCNICO -->
+    <div id="error-banner" class="hidden fixed top-2 left-1/2 -translate-x-1/2 z-[10000] bg-red-600 text-white px-4 py-2 rounded-xl shadow-xl text-xs font-bold max-w-md text-center"></div>
+
+    <!-- NOTIFICACIÓN TOAST -->
+    <div id="toast-box" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[10000] bg-slate-900 text-yellow-300 border-2 border-yellow-400 px-5 py-2.5 rounded-2xl shadow-2xl font-game text-sm sm:text-base text-center transition-all"></div>
+
+    <!-- ===================================================================== -->
+    <!-- PANTALLA 1: LOBBY MULTIJUGADOR                                        -->
+    <!-- ===================================================================== -->
+    <div id="lobby-screen" class="min-h-screen flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border-4 border-yellow-400 p-6 sm:p-8 text-slate-800">
+            <div class="text-center mb-6">
+                <div class="flex justify-end mb-1">
+                    <button type="button" onclick="window.openCloudModal()"
+                        class="btn-cloud-ui px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-950 text-xs font-bold cursor-pointer active:scale-95">
+                        ☁️ Nube
+                    </button>
+                </div>
+                <div class="text-6xl mb-2 inline-block animate-bounce">🍌</div>
+                <h1 class="font-game text-3xl sm:text-4xl font-bold text-amber-600 tracking-tight">BANANA CLICKER</h1>
+                <p class="text-xs sm:text-sm font-semibold text-amber-800/80 uppercase tracking-wider mt-1">Multijugador • 7 Niveles • Día y Noche</p>
+                <div class="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
+                    <span id="lobby-net-dot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span id="lobby-net-status">Conectando a la nube...</span>
+                </div>
+            </div>
+
+            <!-- Nombre del Jugador -->
+            <div class="mb-5">
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Tu Nombre de Jugador</label>
+                <input id="input-player-name" type="text" maxlength="16" placeholder="Ej: ReyBanana"
+                    class="w-full px-4 py-3 rounded-2xl border-2 border-yellow-300 focus:border-amber-500 focus:outline-none font-bold text-slate-800 bg-yellow-50/60 text-base">
+            </div>
+
+            <!-- Botón Crear Sala -->
+            <button id="btn-create-room" type="button" onclick="window.handleCreateRoom()"
+                class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-600 hover:to-yellow-600 active:scale-95 text-slate-950 font-game font-bold text-lg shadow-lg shadow-amber-500/30 transition-all cursor-pointer flex items-center justify-center gap-2">
+                <span>✨ CREAR SALA NUEVA</span>
+            </button>
+
+            <div class="relative my-5 flex items-center justify-center">
+                <div class="border-t-2 border-slate-200 w-full"></div>
+                <span class="bg-white px-3 text-xs font-bold text-slate-400 uppercase">o únete con código</span>
+                <div class="border-t-2 border-slate-200 w-full"></div>
+            </div>
+
+            <!-- Unirse a Sala Existente -->
+            <div class="flex gap-2">
+                <input id="input-room-code" type="text" maxlength="6" placeholder="CÓDIGO"
+                    class="w-1/2 px-4 py-3 rounded-2xl border-2 border-slate-300 focus:border-amber-500 focus:outline-none font-game font-bold text-center uppercase tracking-widest text-lg text-slate-800">
+                <button id="btn-join-room" type="button" onclick="window.handleJoinRoom()"
+                    class="w-1/2 py-3 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-yellow-400 font-game font-bold text-base shadow-lg transition-all cursor-pointer">
+                    🚀 ENTRAR
+                </button>
+            </div>
+
+            <!-- Reglas del Juego -->
+            <div class="mt-6 bg-amber-50 rounded-2xl p-3.5 border border-amber-200 text-xs text-amber-950 space-y-1">
+                <p class="font-bold">📜 Reglas de Supervivencia:</p>
+                <p>• <b>Día:</b> Haz clic y compra mejoras hasta llegar a la meta del nivel.</p>
+                <p>• <b>Noche (60s):</b> ¡No toques la banana! Cada clic suma <b>+6%</b> de morir y reiniciar de cero (o <b>1%</b> de ganar <b>x10</b>).</p>
+                <p>• <b>Objetivo Final:</b> Supera los 7 niveles o consigue <b>1.000.000 de bananas</b> / <b>El Siete de la Banana</b>.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- PANTALLA 2: ARENA DE JUEGO PRINCIPAL                                  -->
+    <!-- ===================================================================== -->
+    <div id="game-screen" class="hidden min-h-screen p-2 sm:p-4 max-w-7xl mx-auto flex flex-col gap-3">
+
+        <!-- BARRA SUPERIOR DE SALA, FASE DÍA/NOCHE Y PROGRESO -->
+        <header id="top-bar" class="bg-white/90 backdrop-blur-md rounded-2xl border-2 border-yellow-400 p-3 shadow-lg flex flex-wrap items-center justify-between gap-3">
+            <!-- Código de Sala, Estado de Red y Botón Nube -->
+            <div class="flex items-center gap-2 flex-wrap">
+                <div class="bg-amber-100 border border-amber-300 px-3 py-1.5 rounded-xl flex items-center gap-2">
+                    <span class="text-xs font-bold text-amber-800">SALA:</span>
+                    <span id="display-room-code" class="font-game font-bold text-base sm:text-lg text-amber-950 tracking-widest">-----</span>
+                    <button type="button" onclick="window.copyRoomCode()" title="Copiar código"
+                        class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-2 py-1 rounded-lg cursor-pointer active:scale-95">
+                        📋 Copiar
+                    </button>
+                </div>
+                <span id="net-status-badge" class="text-xs font-bold px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-800 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Conectando...
+                </span>
+                <button type="button" onclick="window.openCloudModal()" title="Configurar nube"
+                    class="btn-cloud-ui px-2.5 py-1.5 rounded-xl bg-amber-200/80 hover:bg-amber-300 text-amber-950 text-xs font-bold cursor-pointer active:scale-95">
+                    ☁️ Nube
+                </button>
+            </div>
+
+            <!-- Indicador de Fase y Controles -->
+            <div class="flex items-center gap-2 flex-wrap">
+                <div id="phase-badge" class="px-3 py-1.5 rounded-xl font-game font-bold text-xs sm:text-sm bg-yellow-300 text-amber-950 flex items-center gap-1.5">
+                    <span id="phase-icon">☀️</span>
+                    <span id="phase-text">DÍA • NIVEL 1/7</span>
+                </div>
+                <button id="btn-force-night" type="button" onclick="window.startNightPhase()"
+                    class="hidden px-3 py-1.5 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-yellow-300 font-game font-bold text-xs sm:text-sm shadow cursor-pointer animate-pulse">
+                    🌙 ¡Ir a la Noche!
+                </button>
+                <button id="btn-mute" type="button" onclick="window.toggleMute()" title="Silenciar/Activar sonido"
+                    class="px-2.5 py-1.5 rounded-xl bg-slate-500/15 hover:bg-slate-500/25 font-bold text-sm cursor-pointer">
+                    🔊
+                </button>
+                <button type="button" onclick="window.leaveRoom()"
+                    class="px-2.5 py-1.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-600 font-bold text-xs cursor-pointer">
+                    Salir
+                </button>
+            </div>
+
+            <!-- Barra de Progreso del Nivel -->
+            <div class="w-full">
+                <div class="flex justify-between text-xs font-bold mb-1">
+                    <span id="level-name-label">Nivel 1: Plantación Novata</span>
+                    <span id="level-goal-label">Meta: 150 🍌 (0%)</span>
+                </div>
+                <div class="w-full h-3 bg-slate-200/80 rounded-full overflow-hidden p-0.5">
+                    <div id="level-progress-bar" class="h-full bg-gradient-to-r from-amber-400 to-yellow-500 rounded-full transition-all duration-200" style="width: 0%"></div>
+                </div>
+            </div>
+        </header>
+
+        <!-- CUADRÍCULA PRINCIPAL (3 COLUMNAS EN ESCRITORIO) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1">
+
+            <!-- COLUMNA IZQUIERDA (3 cols): JUGADORES EN SALA + EVENTOS EN VIVO -->
+            <aside class="lg:col-span-3 flex flex-col gap-3">
+                <div id="players-panel" class="bg-white/90 backdrop-blur-md rounded-2xl border-2 border-yellow-400 p-3 shadow-lg">
+                    <h2 class="font-game font-bold text-sm uppercase tracking-wider text-amber-600 mb-2 flex items-center justify-between">
+                        <span>👥 Jugadores en Sala</span>
+                        <span id="players-count" class="bg-amber-200 text-amber-900 px-2 py-0.5 rounded-full text-xs">1</span>
+                    </h2>
+                    <div id="players-list" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+                </div>
+
+                <div id="events-panel" class="bg-white/90 backdrop-blur-md rounded-2xl border-2 border-yellow-400 p-3 shadow-lg flex-1 flex flex-col min-h-[180px]">
+                    <h2 class="font-game font-bold text-sm uppercase tracking-wider text-amber-600 mb-2">📜 Eventos en Vivo</h2>
+                    <div id="events-log" class="space-y-1.5 text-xs overflow-y-auto max-h-60 pr-1 flex-1"></div>
+                </div>
+            </aside>
+
+            <!-- COLUMNA CENTRAL (5 cols): LA BANANA, CONTADORES, FRESAS Y PORTAL -->
+            <main id="center-arena" class="lg:col-span-5 bg-white/90 backdrop-blur-md rounded-3xl border-2 border-yellow-400 p-4 shadow-xl flex flex-col items-center justify-between relative overflow-hidden">
+
+                <!-- Contadores de Bananas y Fresas -->
+                <div class="w-full text-center">
+                    <div class="flex items-center justify-center gap-3 flex-wrap">
+                        <div class="bg-amber-100/90 border-2 border-amber-300 px-4 py-2 rounded-2xl shadow-sm">
+                            <div class="text-[11px] font-bold uppercase text-amber-800">Tus Bananas</div>
+                            <div id="banana-count" class="font-game text-3xl sm:text-4xl font-bold text-amber-600">0</div>
+                        </div>
+
+                        <div id="strawberry-badge" class="hidden bg-rose-100/95 border-2 border-rose-400 px-4 py-2 rounded-2xl shadow-sm">
+                            <div class="text-[11px] font-bold uppercase text-rose-800">Tus Fresas 🍓</div>
+                            <div id="strawberry-count" class="font-game text-2xl sm:text-3xl font-bold text-rose-600">0</div>
+                        </div>
+                    </div>
+
+                    <!-- Estadísticas rápidas -->
+                    <div class="grid grid-cols-3 gap-2 mt-3 text-center">
+                        <div class="bg-slate-500/10 rounded-xl p-2">
+                            <div class="text-[10px] uppercase font-bold opacity-75">Por Clic</div>
+                            <div id="stat-bpc" class="font-game font-bold text-sm sm:text-base">1</div>
+                        </div>
+                        <div class="bg-slate-500/10 rounded-xl p-2">
+                            <div class="text-[10px] uppercase font-bold opacity-75">Por Segundo</div>
+                            <div id="stat-bps" class="font-game font-bold text-sm sm:text-base">0</div>
+                        </div>
+                        <div class="bg-slate-500/10 rounded-xl p-2">
+                            <div class="text-[10px] uppercase font-bold opacity-75">Multiplicador</div>
+                            <div id="stat-mult" class="font-game font-bold text-sm sm:text-base text-amber-500">x1.0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Alertas de Peligro y Frenesí -->
+                <div class="w-full my-2 space-y-2">
+                    <div id="night-warning-box" class="hidden bg-red-950/90 border-2 border-red-500 rounded-2xl p-3 text-center text-white shadow-lg">
+                        <div class="flex justify-between items-center text-xs font-bold text-red-300 mb-1">
+                            <span>🌙 NO TOQUES LA BANANA</span>
+                            <span id="night-timer-text" class="text-base font-game text-yellow-300">60s</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-red-900 rounded-full overflow-hidden mb-1.5">
+                            <div id="night-timer-bar" class="h-full bg-gradient-to-r from-red-500 to-yellow-400 transition-all duration-100" style="width: 100%"></div>
+                        </div>
+                        <div class="text-xs">
+                            Riesgo acumulado de morir al clicar: <b id="night-risk-text" class="text-red-400 text-sm">6.0%</b> • Suerte x10: <b class="text-emerald-400">1%</b>
+                        </div>
+                    </div>
+
+                    <div id="day-monster-box" class="hidden bg-purple-900/90 border border-purple-400 rounded-xl px-3 py-1.5 text-center text-xs text-purple-100 font-semibold">
+                        👹 <b>Monstruo de Bananas activo:</b> Riesgo de morir al clicar de día: <b id="day-risk-text" class="text-yellow-300">6.0%</b>
+                    </div>
+
+                    <div id="frenzy-box" class="hidden bg-amber-500/20 border border-amber-400 rounded-xl px-3 py-1.5">
+                        <div class="flex justify-between text-[11px] font-bold mb-1">
+                            <span id="frenzy-label">⚡ Barra de Bananas (Frenesí x4)</span>
+                            <span id="frenzy-pct">0%</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-300/50 rounded-full overflow-hidden">
+                            <div id="frenzy-bar" class="h-full bg-gradient-to-r from-orange-500 to-yellow-400 transition-all duration-100" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LA GRAN BANANA CLICABLE -->
+                <div class="my-2 flex flex-col items-center justify-center relative">
+                    <button id="banana-btn" type="button" onclick="window.handleBananaClick(event)"
+                        class="relative focus:outline-none cursor-pointer p-4 rounded-full select-none banana-day">
+                        <svg id="banana-svg" viewBox="0 0 220 220" class="w-44 h-44 sm:w-52 sm:h-52 drop-shadow-2xl overflow-visible">
+                            <defs>
+                                <linearGradient id="skinClassic" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#fef08a"/>
+                                    <stop offset="50%" stop-color="#facc15"/>
+                                    <stop offset="100%" stop-color="#ca8a04"/>
+                                </linearGradient>
+                                <linearGradient id="skinSilver" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#ffffff"/>
+                                    <stop offset="50%" stop-color="#cbd5e1"/>
+                                    <stop offset="100%" stop-color="#64748b"/>
+                                </linearGradient>
+                                <linearGradient id="skinGold" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#fef9c3"/>
+                                    <stop offset="45%" stop-color="#fbbf24"/>
+                                    <stop offset="100%" stop-color="#b45309"/>
+                                </linearGradient>
+                                <linearGradient id="skinDiamond" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#e0f2fe"/>
+                                    <stop offset="50%" stop-color="#38bdf8"/>
+                                    <stop offset="100%" stop-color="#0284c7"/>
+                                </linearGradient>
+                                <linearGradient id="skinCelestial" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#f472b6"/>
+                                    <stop offset="50%" stop-color="#a855f7"/>
+                                    <stop offset="100%" stop-color="#38bdf8"/>
+                                </linearGradient>
+                            </defs>
+                            <circle cx="110" cy="110" r="95" fill="rgba(250, 204, 21, 0.16)"/>
+                            <path id="banana-path"
+                                d="M 155 32 C 178 78, 165 152, 95 182 C 62 195, 32 185, 25 172 C 22 166, 30 160, 42 158 C 88 150, 125 108, 134 45 C 136 33, 148 24, 155 32 Z"
+                                fill="url(#skinClassic)" stroke="#713f12" stroke-width="5" stroke-linejoin="round"/>
+                            <path d="M 142 46 C 154 84, 142 138, 86 164" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="6" stroke-linecap="round"/>
+                            <path d="M 148 31 L 158 18 L 166 24 L 155 36 Z" fill="#78350f" stroke="#451a03" stroke-width="3"/>
+                            <circle cx="26" cy="172" r="5" fill="#451a03"/>
+                        </svg>
+                    </button>
+                    <div id="seven-chance-hint" class="hidden text-[11px] font-bold text-emerald-500 mt-1">
+                        🍀 El Siete de la Banana: <span id="seven-pct-text">0.7%</span> prob. de ganar al clicar
+                    </div>
+                </div>
+
+                <!-- PANELES EXTRA DESBLOQUEABLES (FRESAS Y PORTAL ELEMENTAL) -->
+                <div class="w-full space-y-2 mt-2">
+                    <div id="strawberry-panel" class="hidden bg-rose-500/15 border-2 border-rose-400 rounded-2xl p-3">
+                        <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
+                            <div>
+                                <div class="font-game font-bold text-sm text-rose-500">🍓 Mercado de Fresas</div>
+                                <div class="text-[11px] opacity-80">Clics para fresa: <b id="clicks-to-berry">5</b> • Valor: <b id="berry-value-text">250</b> 🍌/fresa</div>
+                            </div>
+                            <button type="button" onclick="window.exchangeStrawberries()"
+                                class="px-3 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-game font-bold text-xs shadow cursor-pointer active:scale-95">
+                                Cambiar Todas por 🍌
+                            </button>
+                        </div>
+                        <div id="strawberry-upgrades-list" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5"></div>
+                    </div>
+
+                    <div id="portal-panel" class="hidden bg-purple-500/15 border-2 border-purple-400 rounded-2xl p-3">
+                        <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
+                            <div>
+                                <div class="font-game font-bold text-sm text-purple-400">🌀 Portal Elemental de Bananas</div>
+                                <div class="text-[11px] opacity-80">Celestiales creadas: <b id="celestial-count" class="text-amber-400">0</b> (x1000 c/u)</div>
+                            </div>
+                            <button type="button" onclick="window.fuseCelestialBanana()"
+                                class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-700 hover:to-indigo-700 text-white font-game font-bold text-xs shadow cursor-pointer active:scale-95">
+                                ✨ Fusionar Celestial
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-4 gap-1.5 text-center text-xs">
+                            <div class="bg-emerald-500/20 border border-emerald-500/40 rounded-xl p-1.5">
+                                <div>☣️ Tóxica</div>
+                                <div id="elem-toxic" class="font-game font-bold text-sm">0</div>
+                            </div>
+                            <div class="bg-sky-500/20 border border-sky-500/40 rounded-xl p-1.5">
+                                <div>💧 Agua</div>
+                                <div id="elem-water" class="font-game font-bold text-sm">0</div>
+                            </div>
+                            <div class="bg-orange-500/20 border border-orange-500/40 rounded-xl p-1.5">
+                                <div>🔥 Fuego</div>
+                                <div id="elem-fire" class="font-game font-bold text-sm">0</div>
+                            </div>
+                            <div class="bg-yellow-500/20 border border-yellow-500/40 rounded-xl p-1.5">
+                                <div>⚡ Rayo</div>
+                                <div id="elem-lightning" class="font-game font-bold text-sm">0</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+
+            <!-- COLUMNA DERECHA (4 cols): TIENDA DE MEJORAS -->
+            <aside id="shop-panel" class="lg:col-span-4 bg-white/90 backdrop-blur-md rounded-2xl border-2 border-yellow-400 p-3 shadow-lg flex flex-col">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="font-game font-bold text-base uppercase tracking-wider text-amber-600">🛒 Tienda de Mejoras</h2>
+                    <span class="text-xs font-bold opacity-75">21 Mejoras</span>
+                </div>
+                <div id="upgrades-list" class="space-y-2 overflow-y-auto max-h-[68vh] pr-1 flex-1"></div>
+            </aside>
+        </div>
+    </div>
+
+    <!-- MODAL DE MUERTE O VICTORIA -->
+    <div id="end-modal" class="hidden fixed inset-0 z-[9995] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-4 border-yellow-400 rounded-3xl max-w-md w-full p-6 text-center text-white shadow-2xl">
+            <div id="modal-emoji" class="text-6xl mb-3">💀</div>
+            <h2 id="modal-title" class="font-game text-3xl font-bold text-yellow-400 mb-2">¡HAS MUERTO!</h2>
+            <p id="modal-desc" class="text-sm text-slate-300 mb-6">Tocaste la banana en la oscuridad y empezaste desde cero.</p>
+            <button type="button" onclick="window.closeEndModal()"
+                class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 font-game font-bold text-lg shadow-lg cursor-pointer active:scale-95">
+                🔄 CONTINUAR JUGANDO
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL DE CONFIGURACIÓN DE NUBE (FIREBASE) -->
+    <div id="cloud-modal" class="hidden fixed inset-0 z-[9996] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-4 border-yellow-400 rounded-3xl max-w-lg w-full p-6 text-white shadow-2xl">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="font-game text-2xl font-bold text-yellow-400">☁️ Sincronización en la Nube</h2>
+                <button type="button" onclick="window.closeCloudModal()" class="text-slate-400 hover:text-white text-xl font-bold cursor-pointer">✕</button>
+            </div>
+            <p class="text-xs text-slate-300 mb-3 leading-relaxed">
+                El juego viene preconfigurado con el proyecto <code class="text-amber-300">banana44-50cd2</code> para sincronizar salas entre distintos dispositivos. Puedes editar o guardar aquí tu configuración de Firebase si lo deseas.
+            </p>
+            <textarea id="cloud-config-input" rows="7"
+                class="w-full p-3 rounded-2xl bg-slate-950 border-2 border-slate-700 focus:border-yellow-400 focus:outline-none text-xs font-mono text-emerald-300 mb-3"></textarea>
+            <div class="flex gap-2">
+                <button type="button" onclick="window.saveCloudConfig()"
+                    class="flex-1 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 font-game font-bold text-sm shadow-lg cursor-pointer active:scale-95">
+                    💾 Guardar y Conectar
+                </button>
+                <button type="button" onclick="window.resetCloudConfig()"
+                    class="px-4 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-game font-bold text-xs cursor-pointer">
+                    Restaurar banana44
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MOTOR PRINCIPAL DEL JUEGO + FIREBASE FIRESTORE + FALLBACK LOCAL       -->
+    <!-- ===================================================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        window.onerror = function(msg, src, line) {
+            const banner = document.getElementById('error-banner');
+            if (banner) {
+                banner.textContent = 'Aviso técnico: ' + msg + ' (Línea ' + line + ')';
+                banner.classList.remove('hidden');
+            }
+            return false;
+        };
+
+        // Configuración preestablecida del proyecto Firebase banana44-50cd2
+        const DEFAULT_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyBdjVPGTOZlMbkb-c_KMESXnu-_-IgyExw",
+            authDomain: "banana44-50cd2.firebaseapp.com",
+            projectId: "banana44-50cd2",
+            storageBucket: "banana44-50cd2.firebasestorage.app",
+            messagingSenderId: "113816128377",
+            appId: "1:113816128377:web:b1ce97a8086f087a0b3da8",
+            measurementId: "G-GPDQVVMB2F"
+        };
+
+        const APP_ID = "banana44-50cd2";
+
+        // =====================================================================
+        // 1. DEFINICIÓN DE LOS 7 NIVELES Y MEJORAS
+        // =====================================================================
+        const LEVELS = [
+            { level: 1, name: 'Plantación Novata', goal: 150, nightDuration: 60 },
+            { level: 2, name: 'Selva Tropical', goal: 1200, nightDuration: 60 },
+            { level: 3, name: 'Templo del Potasio', goal: 10000, nightDuration: 60 },
+            { level: 4, name: 'Fábrica Bananera', goal: 65000, nightDuration: 60 },
+            { level: 5, name: 'Santuario Dorado', goal: 220000, nightDuration: 60 },
+            { level: 6, name: 'Dimensión Astral', goal: 550000, nightDuration: 60 },
+            { level: 7, name: 'Ascensión del Millón', goal: 1000000, nightDuration: 60 }
+        ];
+
+        const UPGRADES = [
+            { id: 'morePerClick', name: 'Más bananas por clic', icon: '👆', baseCost: 15, mult: 1.45, max: 999, desc: '+1 banana base por cada clic.' },
+            { id: 'bananaGen', name: 'Generador de bananas', icon: '⚙️', baseCost: 40, mult: 1.5, max: 999, desc: '+2 bananas automáticas por segundo.' },
+            { id: 'doubleBanana', name: 'Doble banana', icon: '🍌🍌', baseCost: 120, mult: 2.2, max: 25, desc: 'Multiplica x2 tus bananas por clic.' },
+            { id: 'tripleBanana', name: 'Triple banana', icon: '🔱', baseCost: 450, mult: 2.6, max: 20, desc: 'Multiplica x3 tus bananas por clic.' },
+            { id: 'bananaRain', name: 'Lluvia de bananas', icon: '🌧️', baseCost: 300, mult: 1.85, max: 20, desc: 'Hace llover bananas clicables extra.' },
+            { id: 'bananaMonster', name: 'Monstruo de bananas', icon: '👹', baseCost: 500, mult: 2.5, max: 1, desc: 'Añade +6% riesgo de morir de día, pero baja la noche de 6% a 0,6%.' },
+            { id: 'antiDanger', name: 'Anti peligro', icon: '🛡️', baseCost: 350, mult: 1.9, max: 15, desc: 'Reduce un 2% el riesgo de morir por clic.' },
+            { id: 'silverBanana', name: 'Banana plateada', icon: '🥈', baseCost: 800, mult: 2.1, max: 15, desc: '+50% multiplicador global y aspecto plateado.' },
+            { id: 'goldenBanana', name: 'Banana dorada', icon: '🥇', baseCost: 2500, mult: 2.4, max: 15, desc: '+150% multiplicador global y aspecto dorado.' },
+            { id: 'bananaBar', name: 'Barra de bananas', icon: '⚡', baseCost: 1500, mult: 2.0, max: 10, desc: 'Carga frenesí al clicar para activar x4 bananas.' },
+            { id: 'impulseReduction', name: 'Reducción de impulso bananil', icon: '🧘', baseCost: 600, mult: 1.75, max: 5, desc: 'Calma el movimiento loco de la banana por la noche.' },
+            { id: 'hundredBananas', name: 'Cien bananas', icon: '💯', baseCost: 3200, mult: 1.65, max: 50, desc: '+100 bananas base por cada clic.' },
+            { id: 'tenThousandBananas', name: 'Diez mil bananas', icon: '🔟', baseCost: 45000, mult: 1.8, max: 50, desc: '+10.000 bananas base por cada clic.' },
+            { id: 'laBananza', name: 'La bananza', icon: '🎉', baseCost: 12000, mult: 2.7, max: 10, desc: 'Multiplica x3 toda la producción y lanza lluvia masiva.' },
+            { id: 'bananicRitual', name: 'Ritual banánico', icon: '🕯️', baseCost: 18000, mult: 2.8, max: 10, desc: 'Sacrifica 20% de bananas actuales para ganar x2.5 permanente.' },
+            { id: 'diamondBanana', name: 'Banana de diamante', icon: '💎', baseCost: 60000, mult: 3.0, max: 10, desc: 'Multiplica x5 tus ganancias y otorga aspecto de diamante.' },
+            { id: 'sevenBanana', name: 'El siete de la banana', icon: '7️⃣', baseCost: 77777, mult: 1, max: 1, desc: '0,7% por clic de ganar el juego al instante. Baja el monstruo al 0,1%.' },
+            { id: 'sevenIncreases', name: 'El siete se incrementa', icon: '📈', baseCost: 95000, mult: 2.3, max: 10, desc: 'Aumenta +0,3% extra la probabilidad de ganar con El Siete.' },
+            { id: 'supremeGambler', name: 'Gambleador supremo', icon: '🍓', baseCost: 8500, mult: 1, max: 1, desc: 'Cada 5 clics ganas 1 fresa. Desbloquea mejoras e intercambio de fresas.' },
+            { id: 'bananaPortal', name: 'Portal de bananas', icon: '🌀', baseCost: 25000, mult: 2.2, max: 10, desc: 'Desbloquea bananas Tóxica, Agua, Fuego y Rayo para fusionar Celestial (x1000).' },
+            { id: 'oneMillionBananas', name: 'Un millón de bananas', icon: '👑', baseCost: 1000000, mult: 1, max: 1, desc: '¡La mejora definitiva y meta final! Cómprala para ganar la partida.' }
+        ];
+
+        const STRAWBERRY_UPGRADES = [
+            { id: 'tenBerries', name: 'Diez fresas', icon: '🍓', baseCost: 5, mult: 1.8, max: 20, desc: '+2 fresas cada 5 clics y +150 valor.' },
+            { id: 'hundredBerries', name: 'Cien fresas', icon: '🧺', baseCost: 25, mult: 2.0, max: 15, desc: '+10 fresas cada 5 clics y +1.000 valor.' },
+            { id: 'thousandBerries', name: 'Mil fresas', icon: '🚚', baseCost: 150, mult: 2.2, max: 10, desc: '+50 fresas cada 5 clics y +8.000 valor.' },
+            { id: 'goldenBerry', name: 'La fresa dorada', icon: '🌟', baseCost: 80, mult: 2.4, max: 10, desc: 'Multiplica x2.5 las fresas ganadas y su valor.' },
+            { id: 'platinumBerry', name: 'La fresa platinada', icon: '💠', baseCost: 400, mult: 2.8, max: 10, desc: 'Multiplica x5 las fresas ganadas y su valor.' }
+        ];
+
+        // =====================================================================
+        // 2. ESTADO DEL JUGADOR, SALA Y CONEXIÓN FIREBASE / LOCAL
+        // =====================================================================
+        let playerId = 'p_' + Math.random().toString(36).substring(2, 9);
+        let playerName = 'Jugador';
+        let roomCode = '';
+        let isMuted = false;
+        let roomPlayers = {};
+        let bcChannel = null;
+
+        let fbApp = null;
+        let fbAuth = null;
+        let fbDb = null;
+        let fbUser = null;
+        let cloudConnected = false;
+        let unsubPlayers = null;
+        let unsubEvents = null;
+
+        function createInitialState() {
+            return {
+                bananas: 0,
+                strawberries: 0,
+                totalClicks: 0,
+                level: 1,
+                phase: 'DAY',
+                nightTimeLeft: 60,
+                nightClicks: 0,
+                frenzyCharge: 0,
+                frenzyActive: false,
+                frenzyTimer: 0,
+                status: 'Jugando',
+                upgrades: {},
+                berryUpgrades: {},
+                elements: { toxic: 0, water: 0, fire: 0, lightning: 0 },
+                celestialCreated: 0
+            };
+        }
+
+        let gameState = createInitialState();
+
+        function getActiveFirebaseConfig() {
+            try {
+                const saved = localStorage.getItem('banana_firebase_config');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (parsed && parsed.apiKey && parsed.projectId) return parsed;
+                }
+            } catch (e) {}
+            return DEFAULT_FIREBASE_CONFIG;
+        }
+
+        function updateCloudUI(isConnected) {
+            cloudConnected = isConnected;
+            document.querySelectorAll('.btn-cloud-ui').forEach(btn => {
+                btn.textContent = isConnected ? '☁️ Nube (ON)' : '☁️ Nube';
+            });
+            const lobbyStatus = document.getElementById('lobby-net-status');
+            const lobbyDot = document.getElementById('lobby-net-dot');
+            const badge = document.getElementById('net-status-badge');
+
+            if (isConnected) {
+                if (lobbyStatus) lobbyStatus.textContent = 'Nube Firebase Activa (banana44-50cd2)';
+                if (lobbyDot) lobbyDot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+                if (badge) badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Nube Activa';
+            } else {
+                if (lobbyStatus) lobbyStatus.textContent = 'Modo Local / Pestañas (Revisa reglas de Firestore)';
+                if (lobbyDot) lobbyDot.className = 'w-2 h-2 rounded-full bg-amber-500';
+                if (badge) badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span> Modo Local';
+            }
+        }
+
+        async function initFirebase(customConfig = null) {
+            const cfg = customConfig || getActiveFirebaseConfig();
+            try {
+                if (!fbApp) {
+                    fbApp = initializeApp(cfg);
+                }
+                fbAuth = getAuth(fbApp);
+                fbDb = getFirestore(fbApp);
+                const cred = await signInAnonymously(fbAuth);
+                fbUser = cred.user;
+                if (fbUser && fbUser.uid) {
+                    playerId = fbUser.uid;
+                }
+                updateCloudUI(true);
+                if (roomCode) {
+                    subscribeRoomCloud(roomCode);
+                    syncMyState();
+                }
+            } catch (err) {
+                console.warn('Firestore no disponible en este entorno, usando respaldo local:', err);
+                updateCloudUI(false);
+            }
+        }
+
+        window.openCloudModal = function() {
+            const modal = document.getElementById('cloud-modal');
+            const textarea = document.getElementById('cloud-config-input');
+            if (textarea) {
+                textarea.value = JSON.stringify(getActiveFirebaseConfig(), null, 2);
+            }
+            if (modal) modal.classList.remove('hidden');
+        };
+
+        window.closeCloudModal = function() {
+            const modal = document.getElementById('cloud-modal');
+            if (modal) modal.classList.add('hidden');
+        };
+
+        window.saveCloudConfig = async function() {
+            const textarea = document.getElementById('cloud-config-input');
+            if (!textarea) return;
+            try {
+                const parsed = JSON.parse(textarea.value.trim());
+                if (!parsed.apiKey || !parsed.projectId) {
+                    showToast('⚠️ Falta apiKey o projectId en la configuración');
+                    return;
+                }
+                localStorage.setItem('banana_firebase_config', JSON.stringify(parsed));
+                window.closeCloudModal();
+                await initFirebase(parsed);
+                showToast('☁️ Configuración de nube guardada');
+            } catch (e) {
+                showToast('❌ JSON inválido. Revisa las comillas y llaves.');
+            }
+        };
+
+        window.resetCloudConfig = async function() {
+            try { localStorage.removeItem('banana_firebase_config'); } catch (e) {}
+            const textarea = document.getElementById('cloud-config-input');
+            if (textarea) textarea.value = JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
+            window.closeCloudModal();
+            await initFirebase(DEFAULT_FIREBASE_CONFIG);
+            showToast('☁️ Restaurada configuración banana44-50cd2');
+        };
+
+        // =====================================================================
+        // 3. SONIDO Y UTILIDADES VISUALES
+        // =====================================================================
+        let audioCtx = null;
+        function playTone(freq, type = 'sine', duration = 0.08, vol = 0.12) {
+            if (isMuted) return;
+            try {
+                if (!audioCtx) {
+                    const Ctx = window.AudioContext || window.webkitAudioContext;
+                    if (Ctx) audioCtx = new Ctx();
+                }
+                if (!audioCtx) return;
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        window.toggleMute = function() {
+            isMuted = !isMuted;
+            const btn = document.getElementById('btn-mute');
+            if (btn) btn.textContent = isMuted ? '🔇' : '🔊';
+        };
+
+        function formatNumber(num) {
+            if (!isFinite(num) || isNaN(num)) return '0';
+            if (num < 1000) return Math.floor(num).toLocaleString('es-ES');
+            const suffixes = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx'];
+            const tier = Math.floor(Math.log10(Math.abs(num)) / 3);
+            if (tier >= suffixes.length) return num.toExponential(2);
+            const scaled = num / Math.pow(10, tier * 3);
+            return scaled.toFixed(scaled < 10 ? 2 : 1) + suffixes[tier];
+        }
+
+        let toastTimeout = null;
+        function showToast(msg) {
+            const box = document.getElementById('toast-box');
+            if (!box) return;
+            box.textContent = msg;
+            box.classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => box.classList.add('hidden'), 2800);
+        }
+
+        function spawnFloatingText(x, y, text, color = '#ca8a04') {
+            const el = document.createElement('div');
+            el.className = 'floating-text text-lg sm:text-xl';
+            el.style.left = (x || window.innerWidth / 2) + 'px';
+            el.style.top = (y || window.innerHeight / 2) + 'px';
+            el.style.color = color;
+            el.textContent = text;
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 850);
+        }
+
+        // =====================================================================
+        // 4. CÁLCULOS DE PRODUCCIÓN, RIESGOS, FRESAS Y ELEMENTOS
+        // =====================================================================
+        function getUpgradeLevel(id) { return gameState.upgrades[id] || 0; }
+        function getBerryUpgradeLevel(id) { return gameState.berryUpgrades[id] || 0; }
+
+        function getGlobalMultiplier() {
+            let mult = 1;
+            mult *= (1 + getUpgradeLevel('silverBanana') * 0.5);
+            mult *= (1 + getUpgradeLevel('goldenBanana') * 1.5);
+            if (getUpgradeLevel('laBananza') > 0) mult *= Math.pow(3, getUpgradeLevel('laBananza'));
+            if (getUpgradeLevel('bananicRitual') > 0) mult *= Math.pow(2.5, getUpgradeLevel('bananicRitual'));
+            if (getUpgradeLevel('diamondBanana') > 0) mult *= Math.pow(5, getUpgradeLevel('diamondBanana'));
+            if (gameState.celestialCreated > 0) mult *= Math.pow(1000, gameState.celestialCreated);
+            if (gameState.frenzyActive) mult *= 4;
+            return mult;
+        }
+
+        function getBananasPerClick() {
+            let base = 1
+                + getUpgradeLevel('morePerClick') * 1
+                + getUpgradeLevel('hundredBananas') * 100
+                + getUpgradeLevel('tenThousandBananas') * 10000;
+            if (getUpgradeLevel('doubleBanana') > 0) base *= Math.pow(2, getUpgradeLevel('doubleBanana'));
+            if (getUpgradeLevel('tripleBanana') > 0) base *= Math.pow(3, getUpgradeLevel('tripleBanana'));
+            return base * getGlobalMultiplier();
+        }
+
+        function getBananasPerSecond() {
+            const base = getUpgradeLevel('bananaGen') * 2;
+            return base * getGlobalMultiplier();
+        }
+
+        function getDeathChancePerClick() {
+            const hasSeven = getUpgradeLevel('sevenBanana') > 0;
+            const hasMonster = getUpgradeLevel('bananaMonster') > 0;
+            const antiDanger = getUpgradeLevel('antiDanger') * 2;
+
+            if (gameState.phase === 'NIGHT') {
+                const perClick = hasSeven ? 0.1 : (hasMonster ? 0.6 : 6.0);
+                const total = (gameState.nightClicks + 1) * perClick - antiDanger;
+                return Math.max(0.1, total);
+            } else {
+                if (!hasMonster) return 0;
+                const baseDay = hasSeven ? 0.1 : 6.0;
+                return Math.max(0.1, baseDay - antiDanger);
+            }
+        }
+
+        function getSevenWinChance() {
+            if (getUpgradeLevel('sevenBanana') <= 0) return 0;
+            return 0.7 + getUpgradeLevel('sevenIncreases') * 0.3;
+        }
+
+        function getStrawberriesPer5Clicks() {
+            let amount = 1
+                + getBerryUpgradeLevel('tenBerries') * 2
+                + getBerryUpgradeLevel('hundredBerries') * 10
+                + getBerryUpgradeLevel('thousandBerries') * 50;
+            if (getBerryUpgradeLevel('goldenBerry') > 0) amount *= Math.pow(2.5, getBerryUpgradeLevel('goldenBerry'));
+            if (getBerryUpgradeLevel('platinumBerry') > 0) amount *= Math.pow(5, getBerryUpgradeLevel('platinumBerry'));
+            return Math.floor(amount);
+        }
+
+        function getStrawberryBananaValue() {
+            let val = 250
+                + getBerryUpgradeLevel('tenBerries') * 150
+                + getBerryUpgradeLevel('hundredBerries') * 1000
+                + getBerryUpgradeLevel('thousandBerries') * 8000;
+            if (getBerryUpgradeLevel('goldenBerry') > 0) val *= Math.pow(2.5, getBerryUpgradeLevel('goldenBerry'));
+            if (getBerryUpgradeLevel('platinumBerry') > 0) val *= Math.pow(5, getBerryUpgradeLevel('platinumBerry'));
+            return Math.floor(val * getGlobalMultiplier());
+        }
+
+        // =====================================================================
+        // 5. ACCIONES DEL JUGADOR
+        // =====================================================================
+        window.handleBananaClick = function(ev) {
+            if (gameState.phase === 'VICTORY') return;
+
+            const btn = document.getElementById('banana-btn');
+            if (btn) {
+                btn.classList.add('banana-clicked');
+                setTimeout(() => btn.classList.remove('banana-clicked'), 70);
+            }
+
+            const cx = ev && ev.clientX ? ev.clientX : window.innerWidth / 2;
+            const cy = ev && ev.clientY ? ev.clientY : window.innerHeight / 2;
+
+            // El siete de la banana: probabilidad instantánea de ganar el juego
+            const sevenChance = getSevenWinChance();
+            if (sevenChance > 0 && Math.random() * 100 < sevenChance) {
+                triggerVictory('¡EL SIETE DE LA BANANA! Activaste la probabilidad legendaria y ganaste al instante.');
+                return;
+            }
+
+            // Comprobar riesgo de muerte
+            const deathRisk = getDeathChancePerClick();
+            if (gameState.phase === 'NIGHT') {
+                gameState.nightClicks++;
+            }
+            if (deathRisk > 0 && Math.random() * 100 < deathRisk) {
+                triggerDeath(gameState.phase === 'NIGHT'
+                    ? `Tocaste la banana en la noche (${deathRisk.toFixed(1)}% de riesgo) y volviste a empezar de cero.`
+                    : `¡El Monstruo de Bananas te atrapó de día (${deathRisk.toFixed(1)}%)! Vuelves a empezar desde cero.`);
+                return;
+            }
+
+            // Ganancia del clic (+1% suerte x10 por la noche)
+            let gain = getBananasPerClick();
+            let isNightJackpot = false;
+            if (gameState.phase === 'NIGHT' && Math.random() < 0.01) {
+                gain *= 10;
+                isNightJackpot = true;
+            }
+
+            gameState.bananas += gain;
+            gameState.totalClicks++;
+
+            // Barra de bananas (Frenesí x4)
+            if (getUpgradeLevel('bananaBar') > 0 && !gameState.frenzyActive) {
+                gameState.frenzyCharge += 5 + getUpgradeLevel('bananaBar') * 2;
+                if (gameState.frenzyCharge >= 100) {
+                    gameState.frenzyCharge = 100;
+                    gameState.frenzyActive = true;
+                    gameState.frenzyTimer = 8;
+                    playTone(780, 'triangle', 0.25, 0.18);
+                    showToast('⚡ ¡BARRA DE BANANAS LLENA! Frenesí x4 por 8s');
+                }
+            }
+
+            // Gambleador supremo: cada 5 clics ganas fresas
+            if (getUpgradeLevel('supremeGambler') > 0 && gameState.totalClicks % 5 === 0) {
+                const earnedBerries = getStrawberriesPer5Clicks();
+                gameState.strawberries += earnedBerries;
+                spawnFloatingText(cx + 35, cy - 25, `+${formatNumber(earnedBerries)} 🍓`, '#f43f5e');
+            }
+
+            // Portal de bananas: obtiene bananas elementales al clicar
+            const portalLvl = getUpgradeLevel('bananaPortal');
+            if (portalLvl > 0 && Math.random() < Math.min(0.45, 0.08 * portalLvl)) {
+                const keys = ['toxic', 'water', 'fire', 'lightning'];
+                const icons = { toxic: '☣️', water: '💧', fire: '🔥', lightning: '⚡' };
+                const chosen = keys[Math.floor(Math.random() * keys.length)];
+                gameState.elements[chosen]++;
+                spawnFloatingText(cx - 35, cy - 30, `+1 ${icons[chosen]}`, '#a855f7');
+            }
+
+            if (isNightJackpot) {
+                playTone(880, 'sawtooth', 0.25, 0.18);
+                spawnFloatingText(cx, cy - 20, `🔥 ¡x10 NOCTURNO! +${formatNumber(gain)}`, '#34d399');
+                pushRoomEvent(`🍀 ¡${playerName} ganó un x10 en la noche (+${formatNumber(gain)} 🍌)!`, 'text-emerald-500 font-bold');
+            } else {
+                playTone(320 + Math.min(400, (gameState.totalClicks % 15) * 20), 'sine', 0.06, 0.1);
+                spawnFloatingText(cx, cy - 10, `+${formatNumber(gain)} 🍌`, gameState.phase === 'NIGHT' ? '#fde047' : '#b45309');
+            }
+
+            renderUI();
+        };
+
+        window.buyUpgrade = function(id) {
+            const upg = UPGRADES.find(u => u.id === id);
+            if (!upg) return;
+            const currentLvl = getUpgradeLevel(id);
+            if (currentLvl >= upg.max) return;
+
+            const cost = Math.floor(upg.baseCost * Math.pow(upg.mult, currentLvl));
+            if (gameState.bananas < cost) {
+                showToast('❌ No tienes suficientes bananas');
+                return;
+            }
+
+            gameState.bananas -= cost;
+            gameState.upgrades[id] = currentLvl + 1;
+            playTone(540, 'triangle', 0.12, 0.15);
+
+            if (id === 'bananicRitual') {
+                gameState.bananas = Math.floor(gameState.bananas * 0.8);
+                showToast('🕯️ ¡Ritual banánico! Sacrificaste 20% por x2.5 permanente.');
+                pushRoomEvent(`🕯️ ${playerName} realizó un Ritual banánico (x2.5).`, 'text-purple-500 font-bold');
+            } else if (id === 'laBananza') {
+                for (let i = 0; i < 8; i++) spawnFallingBanana();
+                showToast('🎉 ¡LA BANANZA! Producción x3 y lluvia de bananas.');
+                pushRoomEvent(`🎉 ¡${playerName} activó La bananza!`, 'text-amber-500 font-bold');
+            } else if (id === 'oneMillionBananas') {
+                triggerVictory('¡Compraste Un millón de bananas y completaste el objetivo final!');
+                return;
+            } else {
+                showToast(`✅ Comprado: ${upg.name} (Nv.${currentLvl + 1})`);
+            }
+
+            renderShop();
+            renderUI();
+            syncMyState();
+        };
+
+        window.buyBerryUpgrade = function(id) {
+            const upg = STRAWBERRY_UPGRADES.find(u => u.id === id);
+            if (!upg) return;
+            const currentLvl = getBerryUpgradeLevel(id);
+            if (currentLvl >= upg.max) return;
+
+            const cost = Math.floor(upg.baseCost * Math.pow(upg.mult, currentLvl));
+            if (gameState.strawberries < cost) {
+                showToast('❌ No tienes suficientes fresas 🍓');
+                return;
+            }
+
+            gameState.strawberries -= cost;
+            gameState.berryUpgrades[id] = currentLvl + 1;
+            playTone(660, 'triangle', 0.12, 0.15);
+            showToast(`🍓 Mejorado: ${upg.name} (Nv.${currentLvl + 1})`);
+            renderBerryUpgrades();
+            renderUI();
+        };
+
+        window.exchangeStrawberries = function() {
+            if (gameState.strawberries <= 0) {
+                showToast('No tienes fresas para cambiar 🍓');
+                return;
+            }
+            const totalBananas = gameState.strawberries * getStrawberryBananaValue();
+            const count = gameState.strawberries;
+            gameState.strawberries = 0;
+            gameState.bananas += totalBananas;
+            playTone(740, 'sine', 0.18, 0.16);
+            showToast(`🍓 Cambiaste ${formatNumber(count)} fresas por ${formatNumber(totalBananas)} 🍌`);
+            renderUI();
+            syncMyState();
+        };
+
+        window.fuseCelestialBanana = function() {
+            const el = gameState.elements;
+            if (el.toxic < 1 || el.water < 1 || el.fire < 1 || el.lightning < 1) {
+                showToast('Necesitas 1 ☣️ Tóxica, 1 💧 Agua, 1 🔥 Fuego y 1 ⚡ Rayo');
+                return;
+            }
+            el.toxic--;
+            el.water--;
+            el.fire--;
+            el.lightning--;
+            gameState.celestialCreated++;
+            playTone(920, 'triangle', 0.35, 0.2);
+            showToast('✨ ¡BANANA CELESTIAL FUSIONADA! Multiplicador x1000');
+            pushRoomEvent(`✨ ¡${playerName} fusionó una Banana Celestial (x1000)!`, 'text-fuchsia-500 font-bold');
+            renderUI();
+            syncMyState();
+        };
+
+        // =====================================================================
+        // 6. CICLO DE 7 NIVELES (DÍA -> NOCHE DE 60S -> SIGUIENTE NIVEL)
+        // =====================================================================
+        window.startNightPhase = function() {
+            if (gameState.phase !== 'DAY') return;
+            const lvlCfg = LEVELS[Math.min(gameState.level - 1, LEVELS.length - 1)];
+            gameState.phase = 'NIGHT';
+            gameState.nightTimeLeft = lvlCfg.nightDuration;
+            gameState.nightClicks = 0;
+
+            document.body.classList.remove('theme-day');
+            document.body.classList.add('theme-night');
+            playTone(180, 'sawtooth', 0.4, 0.18);
+            showToast(`🌙 ¡Noche del Nivel ${gameState.level}! No toques la banana por 60s.`);
+            pushRoomEvent(`🌙 ${playerName} entró en la Noche del Nivel ${gameState.level}.`, 'text-indigo-400 font-bold');
+            renderUI();
+            syncMyState();
+        };
+
+        function completeNightPhase() {
+            document.body.classList.remove('theme-night');
+            document.body.classList.add('theme-day');
+            playTone(620, 'triangle', 0.3, 0.18);
+
+            if (gameState.level >= 7) {
+                triggerVictory('¡Sobreviviste a los 7 niveles y sus noches de 60 segundos!');
+                return;
+            }
+
+            gameState.level++;
+            gameState.phase = 'DAY';
+            gameState.nightClicks = 0;
+            showToast(`☀️ ¡Amaneció! Avanzas al Nivel ${gameState.level}/7`);
+            pushRoomEvent(`☀️ ¡${playerName} superó la noche y pasó al Nivel ${gameState.level}!`, 'text-amber-500 font-bold');
+            renderUI();
+            syncMyState();
+        }
+
+        function triggerDeath(reason) {
+            playTone(110, 'sawtooth', 0.55, 0.22);
+            pushRoomEvent(`💀 ${playerName} murió y volvió a empezar desde cero.`, 'text-red-500 font-bold');
+            gameState = createInitialState();
+            document.body.classList.remove('theme-night');
+            document.body.classList.add('theme-day');
+
+            document.getElementById('modal-emoji').textContent = '💀';
+            document.getElementById('modal-title').textContent = '¡HAS MUERTO!';
+            document.getElementById('modal-desc').textContent = reason;
+            document.getElementById('end-modal').classList.remove('hidden');
+
+            renderShop();
+            renderBerryUpgrades();
+            renderUI();
+            syncMyState();
+        }
+
+        function triggerVictory(reason) {
+            gameState.phase = 'VICTORY';
+            gameState.status = '👑 Ganador';
+            playTone(880, 'triangle', 0.5, 0.22);
+            pushRoomEvent(`👑 ¡${playerName} HA GANADO EL JUEGO!`, 'text-yellow-500 font-bold');
+
+            document.getElementById('modal-emoji').textContent = '👑';
+            document.getElementById('modal-title').textContent = '¡VICTORIA!';
+            document.getElementById('modal-desc').textContent = reason;
+            document.getElementById('end-modal').classList.remove('hidden');
+
+            renderUI();
+            syncMyState();
+        }
+
+        window.closeEndModal = function() {
+            document.getElementById('end-modal').classList.add('hidden');
+        };
+
+        // =====================================================================
+        // 7. LLUVIA DE BANANAS CLICABLES
+        // =====================================================================
+        function spawnFallingBanana() {
+            const el = document.createElement('div');
+            el.className = 'falling-banana';
+            el.textContent = '🍌';
+            el.style.left = (10 + Math.random() * 80) + 'vw';
+            el.onclick = function(e) {
+                e.stopPropagation();
+                const bonus = Math.max(10, getBananasPerClick() * 5);
+                gameState.bananas += bonus;
+                playTone(720, 'sine', 0.1, 0.14);
+                spawnFloatingText(e.clientX, e.clientY, `+${formatNumber(bonus)} 🍌`, '#eab308');
+                el.remove();
+                renderUI();
+            };
+            document.body.appendChild(el);
+            setTimeout(() => { if (el.parentNode) el.remove(); }, 4300);
+        }
+
+        // =====================================================================
+        // 8. MULTIJUGADOR EN TIEMPO REAL (FIRESTORE + BROADCAST + LOCALSTORAGE)
+        // =====================================================================
+        function getPlayerSummary() {
+            return {
+                id: playerId,
+                name: playerName,
+                bananas: Math.floor(gameState.bananas),
+                level: gameState.level,
+                phase: gameState.phase,
+                status: gameState.status,
+                lastSeen: Date.now()
+            };
+        }
+
+        function syncMyState() {
+            if (!roomCode) return;
+            const summary = getPlayerSummary();
+            roomPlayers[playerId] = summary;
+            renderPlayersList();
+
+            // 1. Firestore en tiempo real
+            if (cloudConnected && fbDb && fbUser) {
+                const ref = doc(fbDb, 'artifacts', APP_ID, 'public', 'data', 'room_' + roomCode + '_players', playerId);
+                setDoc(ref, summary, { merge: true }).catch(() => {});
+            }
+
+            // 2. BroadcastChannel (pestañas mismo navegador)
+            if (bcChannel) {
+                try { bcChannel.postMessage({ type: 'PLAYER_UPDATE', player: summary }); } catch (e) {}
+            }
+
+            // 3. localStorage (respaldo entre pestañas locales)
+            try {
+                const key = 'banana_room_' + roomCode;
+                const data = JSON.parse(localStorage.getItem(key) || '{}');
+                data[playerId] = summary;
+                localStorage.setItem(key, JSON.stringify(data));
+            } catch (e) {}
+        }
+
+        function pushRoomEvent(text, colorClass = '') {
+            const ev = {
+                id: Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                text,
+                colorClass,
+                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+            };
+            appendEventUI(ev);
+
+            if (cloudConnected && fbDb && fbUser && roomCode) {
+                const evRef = doc(fbDb, 'artifacts', APP_ID, 'public', 'data', 'room_' + roomCode + '_events', ev.id);
+                setDoc(evRef, ev).catch(() => {});
+            }
+
+            if (bcChannel) {
+                try { bcChannel.postMessage({ type: 'NEW_EVENT', event: ev }); } catch (e) {}
+            }
+        }
+
+        function subscribeRoomCloud(code) {
+            if (unsubPlayers) { try { unsubPlayers(); } catch (e) {} unsubPlayers = null; }
+            if (unsubEvents) { try { unsubEvents(); } catch (e) {} unsubEvents = null; }
+            if (!cloudConnected || !fbDb || !fbUser || !code) return;
+
+            const playersCol = collection(fbDb, 'artifacts', APP_ID, 'public', 'data', 'room_' + code + '_players');
+            unsubPlayers = onSnapshot(playersCol, (snap) => {
+                const next = {};
+                snap.forEach((d) => {
+                    const item = d.data();
+                    if (item && item.id) next[item.id] = item;
+                });
+                next[playerId] = getPlayerSummary();
+                roomPlayers = next;
+                renderPlayersList();
+            }, (err) => {
+                console.warn('Error escuchando jugadores en Firestore:', err);
+            });
+
+            const eventsCol = collection(fbDb, 'artifacts', APP_ID, 'public', 'data', 'room_' + code + '_events');
+            unsubEvents = onSnapshot(eventsCol, (snap) => {
+                const list = [];
+                snap.forEach((d) => {
+                    const item = d.data();
+                    if (item && item.id) list.push(item);
+                });
+                list.sort((a, b) => String(a.id).localeCompare(String(b.id)));
+                list.forEach((ev) => appendEventUI(ev));
+            }, (err) => {
+                console.warn('Error escuchando eventos en Firestore:', err);
+            });
+        }
+
+        function enterRoomSession(code) {
+            const nameInput = document.getElementById('input-player-name');
+            playerName = (nameInput && nameInput.value.trim()) ? nameInput.value.trim() : ('Banana_' + Math.floor(100 + Math.random() * 900));
+
+            roomCode = code.toUpperCase();
+            gameState = createInitialState();
+            roomPlayers = { [playerId]: getPlayerSummary() };
+
+            document.getElementById('display-room-code').textContent = roomCode;
+            document.getElementById('events-log').innerHTML = '';
+            seenEvents.clear();
+
+            document.getElementById('lobby-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+
+            try {
+                if (bcChannel) bcChannel.close();
+                if (typeof BroadcastChannel !== 'undefined') {
+                    bcChannel = new BroadcastChannel('banana_room_' + roomCode);
+                    bcChannel.onmessage = (e) => {
+                        if (!e.data) return;
+                        if (e.data.type === 'PLAYER_UPDATE' && e.data.player) {
+                            roomPlayers[e.data.player.id] = e.data.player;
+                            renderPlayersList();
+                        } else if (e.data.type === 'NEW_EVENT' && e.data.event) {
+                            appendEventUI(e.data.event);
+                        }
+                    };
+                }
+            } catch (e) {}
+
+            subscribeRoomCloud(roomCode);
+            syncMyState();
+            renderShop();
+            renderBerryUpgrades();
+            renderUI();
+            pushRoomEvent(`🍌 ${playerName} entró a la sala ${roomCode}.`, 'text-emerald-500 font-bold');
+            playTone(520, 'triangle', 0.15, 0.15);
+        }
+
+        window.handleCreateRoom = function() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 5; i++) code += chars[Math.floor(Math.random() * chars.length)];
+            enterRoomSession(code);
+        };
+
+        window.handleJoinRoom = function() {
+            const codeInput = document.getElementById('input-room-code');
+            const code = codeInput ? codeInput.value.trim().toUpperCase() : '';
+            if (code.length < 3) {
+                showToast('⚠️ Escribe el código de la sala para entrar');
+                return;
+            }
+            enterRoomSession(code);
+        };
+
+        window.copyRoomCode = function() {
+            if (!roomCode) return;
+            try {
+                const tmp = document.createElement('textarea');
+                tmp.value = roomCode;
+                document.body.appendChild(tmp);
+                tmp.select();
+                document.execCommand('copy');
+                document.body.removeChild(tmp);
+                showToast(`📋 Código ${roomCode} copiado`);
+            } catch (e) {
+                showToast(`Código de sala: ${roomCode}`);
+            }
+        };
+
+        window.leaveRoom = function() {
+            if (unsubPlayers) { try { unsubPlayers(); } catch (e) {} unsubPlayers = null; }
+            if (unsubEvents) { try { unsubEvents(); } catch (e) {} unsubEvents = null; }
+            if (bcChannel) { try { bcChannel.close(); } catch (e) {} bcChannel = null; }
+            roomCode = '';
+            document.body.classList.remove('theme-night');
+            document.body.classList.add('theme-day');
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('lobby-screen').classList.remove('hidden');
+        };
+
+        // =====================================================================
+        // 9. RENDERIZADO DE UI
+        // =====================================================================
+        function renderShop() {
+            const container = document.getElementById('upgrades-list');
+            if (!container) return;
+            container.innerHTML = UPGRADES.map(upg => {
+                const lvl = getUpgradeLevel(upg.id);
+                const maxed = lvl >= upg.max;
+                const cost = Math.floor(upg.baseCost * Math.pow(upg.mult, lvl));
+                const canAfford = !maxed && gameState.bananas >= cost;
+                return `
+                    <button type="button" onclick="window.buyUpgrade('${upg.id}')"
+                        class="w-full text-left p-2.5 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                            maxed ? 'bg-emerald-500/15 border-emerald-500/40 opacity-75' :
+                            canAfford ? 'bg-amber-400/20 border-amber-400 hover:bg-amber-400/30 active:scale-[0.99]' :
+                            'bg-slate-500/10 border-slate-400/30 opacity-70'
+                        }">
+                        <div class="flex items-start gap-2 min-w-0">
+                            <span class="text-xl shrink-0 mt-0.5">${upg.icon}</span>
+                            <div class="min-w-0">
+                                <div class="font-game font-bold text-xs sm:text-sm truncate">${upg.name} <span class="text-[11px] opacity-75">(Nv.${lvl}${upg.max === 1 ? '/1' : ''})</span></div>
+                                <div class="text-[11px] opacity-80 leading-tight">${upg.desc}</div>
+                            </div>
+                        </div>
+                        <div class="shrink-0 text-right">
+                            <span class="inline-block px-2.5 py-1 rounded-xl font-game font-bold text-xs ${
+                                maxed ? 'bg-emerald-500 text-white' :
+                                canAfford ? 'bg-amber-500 text-slate-950 shadow-sm' : 'bg-slate-600/30'
+                            }">
+                                ${maxed ? 'MÁX' : formatNumber(cost) + ' 🍌'}
+                            </span>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderBerryUpgrades() {
+            const container = document.getElementById('strawberry-upgrades-list');
+            if (!container) return;
+            container.innerHTML = STRAWBERRY_UPGRADES.map(upg => {
+                const lvl = getBerryUpgradeLevel(upg.id);
+                const maxed = lvl >= upg.max;
+                const cost = Math.floor(upg.baseCost * Math.pow(upg.mult, lvl));
+                const canAfford = !maxed && gameState.strawberries >= cost;
+                return `
+                    <button type="button" onclick="window.buyBerryUpgrade('${upg.id}')"
+                        class="text-left p-2 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-1.5 ${
+                            canAfford ? 'bg-rose-500/20 border-rose-400 hover:bg-rose-500/30' : 'bg-slate-500/10 border-slate-400/30 opacity-75'
+                        }">
+                        <div class="min-w-0">
+                            <div class="font-game font-bold text-xs truncate">${upg.icon} ${upg.name} (${lvl})</div>
+                            <div class="text-[10px] opacity-80 truncate">${upg.desc}</div>
+                        </div>
+                        <span class="shrink-0 px-2 py-0.5 rounded-lg font-game font-bold text-[11px] ${canAfford ? 'bg-rose-500 text-white' : 'bg-slate-500/30'}">
+                            ${maxed ? 'MÁX' : formatNumber(cost) + ' 🍓'}
+                        </span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderPlayersList() {
+            const listEl = document.getElementById('players-list');
+            const countEl = document.getElementById('players-count');
+            if (!listEl) return;
+
+            const players = Object.values(roomPlayers).sort((a, b) => b.bananas - a.bananas);
+            if (countEl) countEl.textContent = players.length;
+
+            listEl.innerHTML = players.map((p, idx) => `
+                <div class="flex items-center justify-between p-2 rounded-xl ${p.id === playerId ? 'bg-amber-400/25 border border-amber-400' : 'bg-slate-500/10'} text-xs">
+                    <div class="min-w-0">
+                        <div class="font-bold truncate">${idx === 0 ? '👑 ' : ''}${p.name} ${p.id === playerId ? '(Tú)' : ''}</div>
+                        <div class="text-[10px] opacity-75">Nv.${p.level} • ${p.phase === 'NIGHT' ? '🌙 Noche' : '☀️ Día'}</div>
+                    </div>
+                    <div class="font-game font-bold text-amber-500 shrink-0">${formatNumber(p.bananas)} 🍌</div>
+                </div>
+            `).join('');
+        }
+
+        const seenEvents = new Set();
+        function appendEventUI(ev) {
+            if (!ev || seenEvents.has(ev.id)) return;
+            seenEvents.add(ev.id);
+            const logEl = document.getElementById('events-log');
+            if (!logEl) return;
+            const row = document.createElement('div');
+            row.className = `p-1.5 rounded-lg bg-slate-500/10 ${ev.colorClass || ''}`;
+            row.innerHTML = `<span class="opacity-60">[${ev.time}]</span> ${ev.text}`;
+            logEl.prepend(row);
+            while (logEl.children.length > 35) logEl.removeChild(logEl.lastChild);
+        }
+
+        function renderUI() {
+            const lvlCfg = LEVELS[Math.min(gameState.level - 1, LEVELS.length - 1)];
+            const isNight = gameState.phase === 'NIGHT';
+
+            ['top-bar', 'players-panel', 'events-panel', 'center-arena', 'shop-panel'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                if (isNight) {
+                    el.classList.remove('bg-white/90', 'border-yellow-400', 'text-slate-800');
+                    el.classList.add('bg-slate-900/90', 'border-indigo-500', 'text-slate-100');
+                } else {
+                    el.classList.remove('bg-slate-900/90', 'border-indigo-500', 'text-slate-100');
+                    el.classList.add('bg-white/90', 'border-yellow-400', 'text-slate-800');
+                }
+            });
+
+            document.getElementById('banana-count').textContent = formatNumber(gameState.bananas);
+            document.getElementById('stat-bpc').textContent = formatNumber(getBananasPerClick());
+            document.getElementById('stat-bps').textContent = formatNumber(getBananasPerSecond());
+            document.getElementById('stat-mult').textContent = 'x' + getGlobalMultiplier().toFixed(1);
+
+            const phaseIcon = document.getElementById('phase-icon');
+            const phaseText = document.getElementById('phase-text');
+            const phaseBadge = document.getElementById('phase-badge');
+            const btnNight = document.getElementById('btn-force-night');
+            const nightBox = document.getElementById('night-warning-box');
+            const dayMonsterBox = document.getElementById('day-monster-box');
+            const bananaBtn = document.getElementById('banana-btn');
+
+            document.getElementById('level-name-label').textContent = `Nivel ${gameState.level}: ${lvlCfg.name}`;
+
+            if (gameState.phase === 'VICTORY') {
+                phaseIcon.textContent = '👑';
+                phaseText.textContent = '¡VICTORIA!';
+                phaseBadge.className = 'px-3 py-1.5 rounded-xl font-game font-bold text-xs sm:text-sm bg-amber-300 text-amber-950 flex items-center gap-1.5';
+                document.getElementById('level-goal-label').textContent = '¡Juego Completado!';
+                document.getElementById('level-progress-bar').style.width = '100%';
+                btnNight.classList.add('hidden');
+                nightBox.classList.add('hidden');
+            } else if (isNight) {
+                phaseIcon.textContent = '🌙';
+                phaseText.textContent = `NOCHE ${gameState.level}/7`;
+                phaseBadge.className = 'px-3 py-1.5 rounded-xl font-game font-bold text-xs sm:text-sm bg-red-600 text-white flex items-center gap-1.5 animate-pulse';
+
+                const pct = Math.max(0, (gameState.nightTimeLeft / lvlCfg.nightDuration) * 100);
+                document.getElementById('level-goal-label').textContent = `Sobrevive: ${Math.ceil(gameState.nightTimeLeft)}s`;
+                document.getElementById('level-progress-bar').style.width = pct + '%';
+
+                btnNight.classList.add('hidden');
+                nightBox.classList.remove('hidden');
+                dayMonsterBox.classList.add('hidden');
+
+                document.getElementById('night-timer-text').textContent = Math.ceil(gameState.nightTimeLeft) + 's';
+                document.getElementById('night-timer-bar').style.width = pct + '%';
+                document.getElementById('night-risk-text').textContent = getDeathChancePerClick().toFixed(1) + '%';
+
+                const isCalm = getUpgradeLevel('impulseReduction') >= 5;
+                bananaBtn.className = `relative focus:outline-none cursor-pointer p-4 rounded-full select-none ${isCalm ? 'banana-night-calm' : 'banana-night-wild'}`;
+            } else {
+                phaseIcon.textContent = '☀️';
+                phaseText.textContent = `DÍA • NIVEL ${gameState.level}/7`;
+                phaseBadge.className = 'px-3 py-1.5 rounded-xl font-game font-bold text-xs sm:text-sm bg-yellow-300 text-amber-950 flex items-center gap-1.5';
+
+                const pct = Math.min(100, (gameState.bananas / lvlCfg.goal) * 100);
+                document.getElementById('level-goal-label').textContent = `Meta: ${formatNumber(lvlCfg.goal)} 🍌 (${Math.floor(pct)}%)`;
+                document.getElementById('level-progress-bar').style.width = pct + '%';
+
+                if (gameState.bananas >= lvlCfg.goal) {
+                    btnNight.classList.remove('hidden');
+                } else {
+                    btnNight.classList.add('hidden');
+                }
+
+                nightBox.classList.add('hidden');
+                if (getUpgradeLevel('bananaMonster') > 0) {
+                    dayMonsterBox.classList.remove('hidden');
+                    document.getElementById('day-risk-text').textContent = getDeathChancePerClick().toFixed(1) + '%';
+                } else {
+                    dayMonsterBox.classList.add('hidden');
+                }
+
+                bananaBtn.className = 'relative focus:outline-none cursor-pointer p-4 rounded-full select-none banana-day';
+            }
+
+            const path = document.getElementById('banana-path');
+            if (path) {
+                if (gameState.celestialCreated > 0) path.setAttribute('fill', 'url(#skinCelestial)');
+                else if (getUpgradeLevel('diamondBanana') > 0) path.setAttribute('fill', 'url(#skinDiamond)');
+                else if (getUpgradeLevel('goldenBanana') > 0) path.setAttribute('fill', 'url(#skinGold)');
+                else if (getUpgradeLevel('silverBanana') > 0) path.setAttribute('fill', 'url(#skinSilver)');
+                else path.setAttribute('fill', 'url(#skinClassic)');
+            }
+
+            const frenzyBox = document.getElementById('frenzy-box');
+            if (getUpgradeLevel('bananaBar') > 0) {
+                frenzyBox.classList.remove('hidden');
+                document.getElementById('frenzy-pct').textContent = gameState.frenzyActive ? '¡ACTIVO x4!' : `${Math.floor(gameState.frenzyCharge)}%`;
+                document.getElementById('frenzy-bar').style.width = `${gameState.frenzyCharge}%`;
+            } else {
+                frenzyBox.classList.add('hidden');
+            }
+
+            const sevenHint = document.getElementById('seven-chance-hint');
+            if (getUpgradeLevel('sevenBanana') > 0) {
+                sevenHint.classList.remove('hidden');
+                document.getElementById('seven-pct-text').textContent = getSevenWinChance().toFixed(1) + '%';
+            } else {
+                sevenHint.classList.add('hidden');
+            }
+
+            const berryBadge = document.getElementById('strawberry-badge');
+            const berryPanel = document.getElementById('strawberry-panel');
+            if (getUpgradeLevel('supremeGambler') > 0 || gameState.strawberries > 0) {
+                berryBadge.classList.remove('hidden');
+                berryPanel.classList.remove('hidden');
+                document.getElementById('strawberry-count').textContent = formatNumber(gameState.strawberries);
+                document.getElementById('clicks-to-berry').textContent = 5 - (gameState.totalClicks % 5);
+                document.getElementById('berry-value-text').textContent = formatNumber(getStrawberryBananaValue());
+            } else {
+                berryBadge.classList.add('hidden');
+                berryPanel.classList.add('hidden');
+            }
+
+            const portalPanel = document.getElementById('portal-panel');
+            if (getUpgradeLevel('bananaPortal') > 0) {
+                portalPanel.classList.remove('hidden');
+                document.getElementById('celestial-count').textContent = gameState.celestialCreated;
+                document.getElementById('elem-toxic').textContent = gameState.elements.toxic;
+                document.getElementById('elem-water').textContent = gameState.elements.water;
+                document.getElementById('elem-fire').textContent = gameState.elements.fire;
+                document.getElementById('elem-lightning').textContent = gameState.elements.lightning;
+            } else {
+                portalPanel.classList.add('hidden');
+            }
+        }
+
+        // =====================================================================
+        // 10. BUCLE PRINCIPAL DEL JUEGO
+        // =====================================================================
+        let tickCounter = 0;
+        setInterval(() => {
+            if (!roomCode || gameState.phase === 'VICTORY') return;
+            tickCounter++;
+
+            const bps = getBananasPerSecond();
+            if (bps > 0) {
+                gameState.bananas += bps / 10;
+            }
+
+            if (gameState.frenzyActive) {
+                gameState.frenzyTimer -= 0.1;
+                gameState.frenzyCharge = Math.max(0, (gameState.frenzyTimer / 8) * 100);
+                if (gameState.frenzyTimer <= 0) {
+                    gameState.frenzyActive = false;
+                    gameState.frenzyCharge = 0;
+                }
+            }
+
+            if (gameState.phase === 'NIGHT') {
+                gameState.nightTimeLeft -= 0.1;
+                if (gameState.nightTimeLeft <= 0) {
+                    completeNightPhase();
+                }
+            }
+
+            const rainLvl = getUpgradeLevel('bananaRain');
+            if (rainLvl > 0 && tickCounter % 20 === 0) {
+                if (Math.random() < Math.min(0.85, 0.18 * rainLvl)) {
+                    spawnFallingBanana();
+                }
+            }
+
+            if (tickCounter % 10 === 0) {
+                renderShop();
+                if (getUpgradeLevel('supremeGambler') > 0) renderBerryUpgrades();
+                syncMyState();
+            }
+
+            renderUI();
+        }, 100);
+
+        initFirebase();
+    </script>
+</body>
+</html>

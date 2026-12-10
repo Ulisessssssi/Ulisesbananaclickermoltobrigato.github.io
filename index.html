@@ -1,0 +1,2271 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Banana Clicker Multijugador — 1 Billón & Dúo Compartido</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            transition: background 0.55s ease, color 0.35s ease;
+            overflow-x: hidden;
+        }
+        .font-game { font-family: 'Fredoka', 'Inter', sans-serif; }
+        .font-mono-code { font-family: 'JetBrains Mono', monospace; }
+
+        body.theme-day {
+            background: linear-gradient(135deg, #fef9c3 0%, #fde047 50%, #facc15 100%);
+            color: #1e293b;
+        }
+        body.theme-night {
+            background: radial-gradient(circle at center, #1e1b4b 0%, #090d16 100%);
+            color: #f8fafc;
+        }
+        body.theme-hacker {
+            background: radial-gradient(circle at center, #052e16 0%, #020617 100%) !important;
+            color: #4ade80 !important;
+        }
+        body.theme-fire {
+            background: radial-gradient(circle at center, #7f1d1d 0%, #1c0505 100%) !important;
+            color: #fed7aa !important;
+        }
+        body.theme-ice {
+            background: radial-gradient(circle at center, #0c4a6e 0%, #082f49 100%) !important;
+            color: #e0f2fe !important;
+        }
+        body.theme-admin {
+            background: radial-gradient(circle at top, #0f172a 0%, #020617 100%) !important;
+            color: #e2e8f0 !important;
+        }
+
+        .hacker-scanlines {
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 255, 70, 0.09) 50%);
+            background-size: 100% 4px;
+        }
+
+        @keyframes floatDay {
+            0%, 100% { transform: translateY(0px) rotate(-2deg); }
+            50% { transform: translateY(-10px) rotate(2deg); }
+        }
+        @keyframes wildNight {
+            0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+            20% { transform: translate(-24px, 16px) rotate(-14deg) scale(1.07); }
+            40% { transform: translate(26px, -18px) rotate(15deg) scale(0.94); }
+            60% { transform: translate(-20px, -20px) rotate(-10deg) scale(1.06); }
+            80% { transform: translate(22px, 14px) rotate(12deg) scale(0.96); }
+            100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+        }
+        @keyframes calmNight {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            50% { transform: translate(0, -4px) rotate(1.5deg); }
+        }
+        @keyframes iceShake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-4px); }
+            75% { transform: translateX(4px); }
+        }
+        @keyframes floatUpFade {
+            0% { opacity: 1; transform: translate(-50%, 0) scale(0.9); }
+            100% { opacity: 0; transform: translate(-50%, -85px) scale(1.25); }
+        }
+        @keyframes fallDown {
+            0% { transform: translateY(-60px) rotate(0deg); opacity: 1; }
+            90% { opacity: 1; }
+            100% { transform: translateY(105vh) rotate(360deg); opacity: 0; }
+        }
+        @keyframes rollAcross {
+            0% { transform: translateX(-10vw) translateY(0) rotate(0deg); opacity: 1; }
+            50% { transform: translateX(45vw) translateY(-14px) rotate(360deg); opacity: 1; }
+            100% { transform: translateX(108vw) translateY(6px) rotate(720deg); opacity: 0; }
+        }
+        @keyframes shockwaveRing {
+            0% { transform: translate(-50%, -50%) scale(0.35); opacity: 0.9; }
+            100% { transform: translate(-50%, -50%) scale(2.2); opacity: 0; }
+        }
+
+        .banana-day { animation: floatDay 3s ease-in-out infinite; }
+        .banana-night-wild { animation: wildNight 0.9s ease-in-out infinite; }
+        .banana-night-calm { animation: calmNight 3.2s ease-in-out infinite; }
+        .banana-frozen { animation: iceShake 0.3s ease-in-out; filter: hue-rotate(155deg) brightness(1.15) drop-shadow(0 0 18px #38bdf8); }
+        .banana-clicked { transform: scale(0.88) !important; transition: transform 0.06s ease; }
+
+        .floating-text {
+            position: fixed;
+            pointer-events: none;
+            font-family: 'Fredoka', sans-serif;
+            font-weight: 700;
+            z-index: 9999;
+            animation: floatUpFade 0.85s ease-out forwards;
+            text-shadow: 0 2px 6px rgba(0,0,0,0.35);
+        }
+        .falling-banana {
+            position: fixed;
+            top: -50px;
+            z-index: 9000;
+            cursor: pointer;
+            font-size: 2.2rem;
+            user-select: none;
+            animation: fallDown 4.2s linear forwards;
+            filter: drop-shadow(0 4px 8px rgba(0,0,0,0.3));
+        }
+        .rolling-banana {
+            position: fixed;
+            bottom: 11%;
+            left: 0;
+            z-index: 8900;
+            cursor: pointer;
+            font-size: 2.4rem;
+            user-select: none;
+            animation: rollAcross 4.6s linear forwards;
+            filter: drop-shadow(0 6px 12px rgba(250, 204, 21, 0.55));
+        }
+        .shockwave-ring {
+            position: fixed;
+            pointer-events: none;
+            width: 90px;
+            height: 90px;
+            border-radius: 9999px;
+            border: 4px solid #facc15;
+            z-index: 9995;
+            animation: shockwaveRing 0.55s ease-out forwards;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.06); border-radius: 8px; }
+        ::-webkit-scrollbar-thumb { background: rgba(234, 179, 8, 0.55); border-radius: 8px; }
+    </style>
+</head>
+<body class="theme-day">
+
+    <div id="error-banner" class="hidden fixed top-2 left-1/2 -translate-x-1/2 z-[10000] bg-red-600 text-white px-4 py-2 rounded-xl shadow-xl text-xs font-bold max-w-md text-center"></div>
+    <div id="toast-box" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[10000] bg-slate-900 text-yellow-300 border-2 border-yellow-400 px-5 py-2.5 rounded-2xl shadow-2xl font-game text-sm sm:text-base text-center transition-all"></div>
+
+    <!-- ===================================================================== -->
+    <!-- PANTALLA 1: LOBBY MULTIJUGADOR (CREAR / UNIRSE SIEMPRE OPERATIVO)      -->
+    <!-- ===================================================================== -->
+    <div id="lobby-screen" class="min-h-screen flex items-center justify-center p-4">
+        <div class="w-full max-w-lg bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border-4 border-yellow-400 p-6 sm:p-8 text-slate-800">
+            <div class="text-center mb-5">
+                <div class="text-6xl mb-2 inline-block animate-bounce">🍌</div>
+                <h1 class="font-game text-3xl sm:text-4xl font-bold text-amber-600 tracking-tight">BANANA CLICKER</h1>
+                <p class="text-xs sm:text-sm font-semibold text-amber-800/80 uppercase tracking-wider mt-1">Meta: 1 Billón • Dúo Compartido • 7 Noches • Admin</p>
+                <div class="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span id="lobby-net-status">Salas Locales + Wi-Fi P2P Operativas</span>
+                </div>
+            </div>
+
+            <!-- Nombre del Jugador -->
+            <div class="mb-4">
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Tu Nombre de Jugador</label>
+                <input id="input-player-name" type="text" maxlength="16" placeholder="Ej: ReyBanana (o Admin)"
+                    class="w-full px-4 py-3 rounded-2xl border-2 border-yellow-300 focus:border-amber-500 focus:outline-none font-bold text-slate-800 bg-yellow-50/60 text-base">
+                <p class="text-[11px] text-slate-500 mt-1">Tip: Usa el nombre <b class="text-amber-700">Admin</b> para abrir el Centro de Mando de Administrador.</p>
+            </div>
+
+            <!-- Selector de Modo de Juego -->
+            <div class="mb-4">
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Modo de Juego</label>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="mode-btn-standard" type="button" onclick="window.selectGameMode('STANDARD')"
+                        class="p-2.5 rounded-2xl border-2 border-amber-500 bg-amber-100 text-amber-950 font-game font-bold text-xs sm:text-sm text-left cursor-pointer transition-all">
+                        <div>🌐 Sala Estándar</div>
+                        <div class="font-sans text-[10px] font-medium opacity-80">Compite, roba o coopera en la sala.</div>
+                    </button>
+                    <button id="mode-btn-duo" type="button" onclick="window.selectGameMode('SHARED_DUO')"
+                        class="p-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 text-slate-700 font-game font-bold text-xs sm:text-sm text-left cursor-pointer transition-all hover:border-purple-400">
+                        <div>🤝 Dúo Compartido</div>
+                        <div class="font-sans text-[10px] font-medium opacity-80">Misma partida • 6 mejoras bloqueadas c/u.</div>
+                    </button>
+                </div>
+                <div id="duo-slot-selector" class="hidden mt-2 p-2.5 rounded-2xl bg-purple-50 border border-purple-300 text-xs text-purple-950">
+                    <div class="font-bold mb-1.5">Elige tu Rol en Dúo Compartido (6 mejoras exclusivas c/u):</div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="slot-btn-1" type="button" onclick="window.selectDuoSlot(1)"
+                            class="py-1.5 px-2.5 rounded-xl bg-purple-600 text-white font-bold cursor-pointer">
+                            Jugador 1 (A)
+                        </button>
+                        <button id="slot-btn-2" type="button" onclick="window.selectDuoSlot(2)"
+                            class="py-1.5 px-2.5 rounded-xl bg-purple-200 text-purple-900 font-bold cursor-pointer">
+                            Jugador 2 (B)
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Crear Sala -->
+            <button id="btn-create-room" type="button" onclick="window.handleCreateRoom()"
+                class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-600 hover:to-yellow-600 active:scale-95 text-slate-950 font-game font-bold text-lg shadow-lg shadow-amber-500/30 transition-all cursor-pointer flex items-center justify-center gap-2">
+                <span>📶 CREAR SALA AHORA</span>
+            </button>
+
+            <div class="relative my-4 flex items-center justify-center">
+                <div class="border-t-2 border-slate-200 w-full"></div>
+                <span class="bg-white px-3 text-xs font-bold text-slate-400 uppercase">o únete con código</span>
+                <div class="border-t-2 border-slate-200 w-full"></div>
+            </div>
+
+            <!-- Unirse a Sala Existente -->
+            <div class="flex gap-2">
+                <input id="input-room-code" type="text" maxlength="8" placeholder="CÓDIGO"
+                    class="w-1/2 px-4 py-3 rounded-2xl border-2 border-slate-300 focus:border-amber-500 focus:outline-none font-game font-bold text-center uppercase tracking-widest text-lg text-slate-800">
+                <button id="btn-join-room" type="button" onclick="window.handleJoinRoom()"
+                    class="w-1/2 py-3 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-yellow-400 font-game font-bold text-base shadow-lg transition-all cursor-pointer">
+                    🚀 UNIRSE A SALA
+                </button>
+            </div>
+
+            <div class="mt-5 bg-amber-50 rounded-2xl p-3.5 border border-amber-200 text-xs text-amber-950 space-y-1">
+                <p class="font-bold">🏆 Novedades de esta edición:</p>
+                <p>• <b>Objetivo Final: 1 Billón (1.000.000.000.000)</b> de bananas.</p>
+                <p>• <b>Dúo Compartido 🤝:</b> Dos jugadores controlan la misma partida, cada uno con 6 mejoras exclusivas y las 6 del otro bloqueadas 🔒.</p>
+                <p>• <b>Bananas Rodantes 🛞 + 2 Nuevas Fresas 🍓</b> + <b>Nerfeo global del 55%</b> en mejoras.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- PANTALLA 2: ARENA DE JUEGO PRINCIPAL                                  -->
+    <!-- ===================================================================== -->
+    <div id="game-screen" class="hidden min-h-screen p-2 sm:p-4 max-w-7xl mx-auto flex flex-col gap-3">
+
+        <header id="top-bar" class="bg-white/90 backdrop-blur-md rounded-2xl border-2 border-yellow-400 p-3 shadow-lg flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2 flex-wrap">
+                <div class="bg-amber-100 border border-amber-300 px-3 py-1.5 rounded-xl flex items-center gap-2">
+                    <span class="text-xs font-bold text-amber-800">SALA:</span>
+                    <span id="display-room-code" class="font-game font-bold text-base sm:text-lg text-amber-950 tracking-widest">-----</span>
+                    <button type="button" onclick="window.copyRoomCode()"
+                        class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-2 py-1 rounded-lg cursor-pointer active:scale-95">
+                        📋 Copiar
+                    </button>
+                </div>
+                <span id="net-status-badge" class="text-xs font-bold px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-800 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Sala Activa
+                </span>
+                <span id="duo-badge" class="hidden text-xs font-bold px-2.5 py-1 rounded-xl bg-purple-100 text-purple-900 border border-purple-300">
+                    🤝 Dúo Compartido
+                </span>
+                <button type="button" onclick="window.reconnectP2P()"
+                    class="px-2.5 py-1.5 rounded-xl bg-amber-200/80 hover:bg-amber-300 text-amber-950 text-xs font-bold cursor-pointer active:scale-95">
+                    🔄 Reconectar
+                </button>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+                <div id="phase-badge" class="px-3 py-1.5 rounded-xl font-game font-bold text-xs sm:text-sm bg-yellow-300 text-amber-950 flex items-center gap-1.5">
+                    <span id="phase-icon">☀️</span>
+                    <span id="phase-text">DÍA • NIVEL 1/7</span>
+                </div>
+                <button id="btn-force-night" type="button" onclick="window.startNightPhase()"
+                    class="hidden px-3 py-1.5 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-yellow-300 font-game font-bold text-xs sm:text-sm shadow cursor-pointer animate-pulse">
+                    🌙 ¡Ir a la Noche!
+                </button>
+                <button id="btn-mute" type="button" onclick="window.toggleMute()"
+                    class="px-2.5 py-1.5 rounded-xl bg-slate-500/15 hover:bg-slate-500/25 font-bold text-sm cursor-pointer">
+                    🔊
+                </button>
+                <button type="button" onclick="window.leaveRoom()"
+                    class="px-2.5 py-1.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-600 font-bold text-xs cursor-pointer">
+                    Salir
+                </button>
+            </div>
+
+            <div class="w-full">
+                <div class="flex justify-between text-xs font-bold mb-1">
+                    <span id="level-name-label">Nivel 1: Plantación Novata</span>
+                    <span id="level-goal-label">Meta: 150 🍌 (0%) • Final: 1 Billón</span>
+                </div>
+                <div class="w-full h-3 bg-slate-200/80 rounded-full overflow-hidden p-0.5">
+                    <div id="level-progress-bar" class="h-full bg-gradient-to-r from-amber-400 to-yellow-500 rounded-full transition-all duration-200" style="width: 0%"></div>
+                </div>
+            </div>
+        </header>
+
+        <div id="active-event-banner" class="hidden rounded-2xl p-3 border-2 shadow-lg flex items-center justify-between gap-3 font-game">
+            <div class="flex items-center gap-2.5">
+                <span id="event-banner-icon" class="text-2xl">👾</span>
+                <div>
+                    <div id="event-banner-title" class="font-bold text-sm sm:text-base uppercase">EVENTO ACTIVO</div>
+                    <div id="event-banner-desc" class="text-xs opacity-90 font-sans">Efecto especial en curso</div>
+                </div>
+            </div>
+            <div id="event-banner-timer" class="text-xl sm:text-2xl font-bold px-3 py-1 rounded-xl bg-black/30">60s</div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1">
+
+            <aside class="lg:col-span-3 flex flex-col gap-3">
+                <div id="players-panel" class="bg-white/90 backdrop-blur-md rounded-2xl border-2 border-yellow-400 p-3 shadow-lg">
+                    <h2 class="font-game font-bold text-sm uppercase tracking-wider text-amber-600 mb-2 flex items-center justify-between">
+                        <span>👥 Jugadores en Sala</span>
+                        <span id="players-count" class="bg-amber-200 text-amber-900 px-2 py-0.5 rounded-full text-xs">1</span>
+                    </h2>
+                    <div id="players-list" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+                </div>
+
+                <div id="events-panel" class="bg-white/90 backdrop-blur-md rounded-2xl border-2 border-yellow-400 p-3 shadow-lg flex-1 flex flex-col min-h-[180px]">
+                    <h2 class="font-game font-bold text-sm uppercase tracking-wider text-amber-600 mb-2">📜 Eventos en Vivo</h2>
+                    <div id="events-log" class="space-y-1.5 text-xs overflow-y-auto max-h-60 pr-1 flex-1"></div>
+                </div>
+            </aside>
+
+            <main id="center-arena" class="lg:col-span-5 bg-white/90 backdrop-blur-md rounded-3xl border-2 border-yellow-400 p-4 shadow-xl flex flex-col items-center justify-between relative overflow-hidden">
+
+                <div class="w-full text-center">
+                    <div class="flex items-center justify-center gap-3 flex-wrap">
+                        <div class="bg-amber-100/90 border-2 border-amber-300 px-4 py-2 rounded-2xl shadow-sm">
+                            <div class="text-[11px] font-bold uppercase text-amber-800">Bananas (Meta: 1 Billón)</div>
+                            <div id="banana-count" class="font-game text-3xl sm:text-4xl font-bold text-amber-600">0</div>
+                        </div>
+
+                        <div id="strawberry-badge" class="hidden bg-rose-100/95 border-2 border-rose-400 px-4 py-2 rounded-2xl shadow-sm">
+                            <div class="text-[11px] font-bold uppercase text-rose-800">Fresas 🍓</div>
+                            <div id="strawberry-count" class="font-game text-2xl sm:text-3xl font-bold text-rose-600">0</div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 mt-3 text-center">
+                        <div class="bg-slate-500/10 rounded-xl p-2">
+                            <div class="text-[10px] uppercase font-bold opacity-75">Por Clic</div>
+                            <div id="stat-bpc" class="font-game font-bold text-sm sm:text-base">1</div>
+                        </div>
+                        <div class="bg-slate-500/10 rounded-xl p-2">
+                            <div class="text-[10px] uppercase font-bold opacity-75">Por Segundo</div>
+                            <div id="stat-bps" class="font-game font-bold text-sm sm:text-base">0</div>
+                        </div>
+                        <div class="bg-slate-500/10 rounded-xl p-2">
+                            <div class="text-[10px] uppercase font-bold opacity-75">Multiplicador</div>
+                            <div id="stat-mult" class="font-game font-bold text-sm sm:text-base text-amber-500">x1.00</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="w-full my-2 space-y-2">
+                    <div id="night-warning-box" class="hidden bg-red-950/90 border-2 border-red-500 rounded-2xl p-3 text-center text-white shadow-lg">
+                        <div class="flex justify-between items-center text-xs font-bold text-red-300 mb-1">
+                            <span>🌙 NO TOQUES LA BANANA</span>
+                            <span id="night-timer-text" class="text-base font-game text-yellow-300">60s</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-red-900 rounded-full overflow-hidden mb-1.5">
+                            <div id="night-timer-bar" class="h-full bg-gradient-to-r from-red-500 to-yellow-400 transition-all duration-100" style="width: 100%"></div>
+                        </div>
+                        <div class="text-xs">
+                            Riesgo acumulado de morir al clicar: <b id="night-risk-text" class="text-red-400 text-sm">6.0%</b> • Suerte x10: <b class="text-emerald-400">1%</b>
+                        </div>
+                    </div>
+
+                    <div id="day-monster-box" class="hidden bg-purple-900/90 border border-purple-400 rounded-xl px-3 py-1.5 text-center text-xs text-purple-100 font-semibold">
+                        👹 <b>Monstruo de Bananas activo:</b> Riesgo de morir al clicar de día: <b id="day-risk-text" class="text-yellow-300">6.0%</b>
+                    </div>
+
+                    <div id="frenzy-box" class="hidden bg-amber-500/20 border border-amber-400 rounded-xl px-3 py-1.5">
+                        <div class="flex justify-between text-[11px] font-bold mb-1">
+                            <span id="frenzy-label">⚡ Barra de Bananas (Frenesí x4)</span>
+                            <span id="frenzy-pct">0%</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-300/50 rounded-full overflow-hidden">
+                            <div id="frenzy-bar" class="h-full bg-gradient-to-r from-orange-500 to-yellow-400 transition-all duration-100" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="my-2 flex flex-col items-center justify-center relative">
+                    <div id="banana-exploded-overlay" class="hidden w-48 h-48 sm:w-56 sm:h-56 rounded-full bg-red-950/90 border-4 border-orange-500 flex flex-col items-center justify-center text-center p-4 shadow-2xl">
+                        <div class="text-5xl mb-1 animate-bounce">💥</div>
+                        <div class="font-game font-bold text-orange-300 text-base">¡BANANA EXPLOTADA!</div>
+                        <div class="text-xs text-orange-200 mt-1">Reaparece en <b id="explosion-cooldown-text" class="text-lg text-yellow-300">15s</b></div>
+                    </div>
+
+                    <button id="banana-btn" type="button" onclick="window.handleBananaClick(event)"
+                        class="relative focus:outline-none cursor-pointer p-4 rounded-full select-none banana-day">
+                        <svg id="banana-svg" viewBox="0 0 220 220" class="w-44 h-44 sm:w-52 sm:h-52 drop-shadow-2xl overflow-visible">
+                            <defs>
+                                <linearGradient id="skinClassic" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#fef08a"/>
+                                    <stop offset="50%" stop-color="#facc15"/>
+                                    <stop offset="100%" stop-color="#ca8a04"/>
+                                </linearGradient>
+                                <linearGradient id="skinSilver" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#ffffff"/>
+                                    <stop offset="50%" stop-color="#cbd5e1"/>
+                                    <stop offset="100%" stop-color="#64748b"/>
+                                </linearGradient>
+                                <linearGradient id="skinGold" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#fef9c3"/>
+                                    <stop offset="45%" stop-color="#fbbf24"/>
+                                    <stop offset="100%" stop-color="#b45309"/>
+                                </linearGradient>
+                                <linearGradient id="skinDiamond" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#e0f2fe"/>
+                                    <stop offset="50%" stop-color="#38bdf8"/>
+                                    <stop offset="100%" stop-color="#0284c7"/>
+                                </linearGradient>
+                                <linearGradient id="skinCelestial" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#f472b6"/>
+                                    <stop offset="50%" stop-color="#a855f7"/>
+                                    <stop offset="100%" stop-color="#38bdf8"/>
+                                </linearGradient>
+                            </defs>
+                            <circle cx="110" cy="110" r="95" fill="rgba(250, 204, 21, 0.16)"/>
+                            <path id="banana-path"
+                                d="M 155 32 C 178 78, 165 152, 95 182 C 62 195, 32 185, 25 172 C 22 166, 30 160, 42 158 C 88 150, 125 108, 134 45 C 136 33, 148 24, 155 32 Z"
+                                fill="url(#skinClassic)" stroke="#713f12" stroke-width="5" stroke-linejoin="round"/>
+                            <path d="M 142 46 C 154 84, 142 138, 86 164" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="6" stroke-linecap="round"/>
+                            <path d="M 148 31 L 158 18 L 166 24 L 155 36 Z" fill="#78350f" stroke="#451a03" stroke-width="3"/>
+                            <circle cx="26" cy="172" r="5" fill="#451a03"/>
+                        </svg>
+
+                        <div id="banana-ice-layer" class="hidden absolute inset-0 rounded-full bg-sky-300/45 border-4 border-sky-200 backdrop-blur-[2px] flex flex-col items-center justify-center shadow-inner">
+                            <span class="text-5xl">🧊</span>
+                            <span class="font-game font-bold text-xs text-white bg-sky-900/80 px-2.5 py-0.5 rounded-full mt-1">CONGELADA (<span id="ice-cooldown-text">30s</span>)</span>
+                        </div>
+                    </button>
+
+                    <div id="seven-chance-hint" class="hidden text-[11px] font-bold text-emerald-500 mt-1">
+                        🍀 El Siete de la Banana: <span id="seven-pct-text">0.7%</span> prob. de ganar al clicar
+                    </div>
+                </div>
+
+                <div class="w-full space-y-2 mt-2">
+                    <div id="strawberry-panel" class="hidden bg-rose-500/15 border-2 border-rose-400 rounded-2xl p-3">
+                        <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
+                            <div>
+                                <div class="font-game font-bold text-sm text-rose-500">🍓 Mercado de Fresas (7 Mejoras)</div>
+                                <div class="text-[11px] opacity-80">Clics para fresa: <b id="clicks-to-berry">5</b> • Valor: <b id="berry-value-text">250</b> 🍌/fresa</div>
+                            </div>
+                            <button type="button" onclick="window.exchangeStrawberries()"
+                                class="px-3 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-game font-bold text-xs shadow cursor-pointer active:scale-95">
+                                Cambiar Todas por 🍌
+                            </button>
+                        </div>
+                        <div id="strawberry-upgrades-list" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-1"></div>
+                    </div>
+
+                    <div id="portal-panel" class="hidden bg-purple-500/15 border-2 border-purple-400 rounded-2xl p-3">
+                        <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
+                            <div>
+                                <div class="font-game font-bold text-sm text-purple-400">🌀 Portal Elemental de Bananas</div>
+                                <div class="text-[11px] opacity-80">Celestiales creadas: <b id="celestial-count" class="text-amber-400">0</b> (x1000 c/u)</div>
+                            </div>
+                            <button type="button" onclick="window.fuseCelestialBanana()"
+                                class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-700 hover:to-indigo-700 text-white font-game font-bold text-xs shadow cursor-pointer active:scale-95">
+                                ✨ Fusionar Celestial
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-4 gap-1.5 text-center text-xs">
+                            <div class="bg-emerald-500/20 border border-emerald-500/40 rounded-xl p-1.5">
+                                <div>☣️ Tóxica</div>
+                                <div id="elem-toxic" class="font-game font-bold text-sm">0</div>
+                            </div>
+                            <div class="bg-sky-500/20 border border-sky-500/40 rounded-xl p-1.5">
+                                <div>💧 Agua</div>
+                                <div id="elem-water" class="font-game font-bold text-sm">0</div>
+                            </div>
+                            <div class="bg-orange-500/20 border border-orange-500/40 rounded-xl p-1.5">
+                                <div>🔥 Fuego</div>
+                                <div id="elem-fire" class="font-game font-bold text-sm">0</div>
+                            </div>
+                            <div class="bg-yellow-500/20 border border-yellow-500/40 rounded-xl p-1.5">
+                                <div>⚡ Rayo</div>
+                                <div id="elem-lightning" class="font-game font-bold text-sm">0</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+
+            <aside id="shop-panel" class="lg:col-span-4 bg-white/90 backdrop-blur-md rounded-2xl border-2 border-yellow-400 p-3 shadow-lg flex flex-col">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="font-game font-bold text-base uppercase tracking-wider text-amber-600">🛒 Tienda de Mejoras</h2>
+                    <span id="shop-subtitle" class="text-xs font-bold opacity-75">Nerfeo -55% • Meta 1B</span>
+                </div>
+                <div id="upgrades-list" class="space-y-2 overflow-y-auto max-h-[68vh] pr-1 flex-1"></div>
+            </aside>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- PANTALLA 3: CENTRO DE MANDO EXCLUSIVO "ADMIN"                         -->
+    <!-- ===================================================================== -->
+    <div id="admin-screen" class="hidden min-h-screen p-3 sm:p-5 max-w-7xl mx-auto flex flex-col gap-4 text-slate-100">
+        <header class="bg-slate-900/95 border-2 border-emerald-500/60 rounded-2xl p-4 shadow-2xl flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3 flex-wrap">
+                <div class="bg-emerald-500/20 border border-emerald-400 px-3 py-1.5 rounded-xl flex items-center gap-2">
+                    <span class="text-lg">🛡️</span>
+                    <div>
+                        <div class="text-[10px] font-mono-code uppercase text-emerald-400 font-bold">CENTRO DE MANDO</div>
+                        <div class="font-game font-bold text-base text-white">MODO ADMIN ACTIVO</div>
+                    </div>
+                </div>
+                <div class="bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-xl flex items-center gap-2">
+                    <span class="text-xs font-bold text-slate-400">SALA:</span>
+                    <span id="admin-room-code" class="font-mono-code font-bold text-lg text-yellow-400 tracking-widest">-----</span>
+                    <button type="button" onclick="window.copyRoomCode()"
+                        class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-2.5 py-1 rounded-lg cursor-pointer">
+                        📋 Copiar
+                    </button>
+                </div>
+                <span id="admin-net-badge" class="text-xs font-mono-code font-bold px-3 py-1.5 rounded-xl bg-emerald-950 text-emerald-300 border border-emerald-500/40">
+                    ● Sala Activa
+                </span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="window.reconnectP2P()"
+                    class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold cursor-pointer">
+                    🔄 Reconectar
+                </button>
+                <button type="button" onclick="window.leaveRoom()"
+                    class="px-3 py-2 rounded-xl bg-red-600/20 hover:bg-red-600/40 border border-red-500/50 text-red-300 text-xs font-bold cursor-pointer">
+                    Salir
+                </button>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1">
+            <div class="lg:col-span-3 flex flex-col gap-4">
+                <div class="bg-slate-900/95 border border-slate-700 rounded-2xl p-4 shadow-xl">
+                    <h2 class="font-mono-code font-bold text-xs uppercase tracking-wider text-emerald-400 mb-3 flex items-center justify-between">
+                        <span>👥 JUGADORES EN SALA</span>
+                        <span id="admin-players-count" class="bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full">0</span>
+                    </h2>
+                    <div id="admin-players-list" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+                </div>
+
+                <div class="bg-slate-900/95 border border-amber-500/50 rounded-2xl p-4 shadow-xl space-y-2.5">
+                    <h2 class="font-mono-code font-bold text-xs uppercase tracking-wider text-amber-400">⚡ LANZAR EVENTOS EN SALA</h2>
+                    <label class="flex items-center gap-1.5 cursor-pointer text-xs">
+                        <input type="checkbox" id="admin-event-all" checked class="accent-emerald-500">
+                        <span>Enviar a <b>TODA LA SALA</b></span>
+                    </label>
+                    <button type="button" onclick="window.adminTriggerEvent('HACKER')"
+                        class="w-full p-2.5 rounded-xl bg-emerald-950 hover:bg-emerald-900 border border-emerald-500 text-left transition-all cursor-pointer">
+                        <div class="font-game font-bold text-sm text-emerald-400">👾 Evento Hacker (60s)</div>
+                        <div class="text-[11px] text-emerald-200/80">Tema verde matrix + la banana produce -5%.</div>
+                    </button>
+                    <button type="button" onclick="window.adminTriggerEvent('FIRE')"
+                        class="w-full p-2.5 rounded-xl bg-red-950 hover:bg-red-900 border border-orange-500 text-left transition-all cursor-pointer">
+                        <div class="font-game font-bold text-sm text-orange-400">🔥 Evento Fuego (60s)</div>
+                        <div class="text-[11px] text-orange-200/80">1% de explotar al clicar (15s espera).</div>
+                    </button>
+                    <button type="button" onclick="window.adminTriggerEvent('ICE')"
+                        class="w-full p-2.5 rounded-xl bg-sky-950 hover:bg-sky-900 border border-sky-400 text-left transition-all cursor-pointer">
+                        <div class="font-game font-bold text-sm text-sky-300">❄️ Evento Hielo (30s)</div>
+                        <div class="text-[11px] text-sky-200/80">Congela la banana 30s (automáticos siguen).</div>
+                    </button>
+                </div>
+
+                <div class="bg-slate-900/95 border border-slate-700 rounded-2xl p-4 shadow-xl flex-1 flex flex-col min-h-[150px]">
+                    <h2 class="font-mono-code font-bold text-xs uppercase tracking-wider text-slate-400 mb-2">📟 CONSOLA DE SALA</h2>
+                    <div id="admin-events-log" class="space-y-1.5 text-[11px] font-mono-code overflow-y-auto max-h-48 pr-1 flex-1"></div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-5 bg-slate-900/95 border-2 border-cyan-500/50 rounded-3xl p-4 shadow-2xl flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
+                        <div>
+                            <span class="text-[10px] font-mono-code uppercase text-cyan-400 font-bold">TRANSMISIÓN EN VIVO</span>
+                            <h2 id="pov-player-title" class="font-game text-xl font-bold text-white">POV: Selecciona un jugador</h2>
+                        </div>
+                        <span id="pov-status-pill" class="px-3 py-1 rounded-full text-xs font-mono-code font-bold bg-slate-800 text-cyan-300 border border-cyan-500/30">
+                            Sin objetivo
+                        </span>
+                    </div>
+                    <div id="pov-viewport" class="relative w-full h-72 sm:h-80 rounded-2xl border-2 border-slate-700 overflow-hidden bg-gradient-to-br from-amber-200 to-yellow-400 text-slate-900 transition-all duration-500 shadow-inner select-none">
+                        <div class="p-2.5 bg-black/25 backdrop-blur-sm text-white flex justify-between items-center text-xs font-bold">
+                            <span id="pov-level-badge">☀️ Nivel 1/7 • DÍA</span>
+                            <span id="pov-event-badge" class="hidden px-2 py-0.5 rounded bg-black/50 text-yellow-300">Evento: Ninguno</span>
+                        </div>
+                        <div class="flex flex-col items-center justify-center h-52 text-center px-4">
+                            <div class="text-xs uppercase font-bold opacity-80">Bananas del Jugador</div>
+                            <div id="pov-bananas-big" class="font-game text-3xl sm:text-4xl font-bold drop-shadow">0</div>
+                            <div class="text-6xl my-2 drop-shadow-lg" id="pov-banana-icon">🍌</div>
+                            <div class="flex gap-3 text-xs font-bold bg-black/20 text-white px-3 py-1 rounded-full">
+                                <span id="pov-bpc">BPC: 1</span>
+                                <span>•</span>
+                                <span id="pov-bps">BPS: 0</span>
+                                <span>•</span>
+                                <span id="pov-strawberries">🍓 0</span>
+                            </div>
+                        </div>
+                        <div id="pov-remote-cursor" class="absolute pointer-events-none transition-all duration-75 z-30 flex items-start gap-1" style="left: 50%; top: 50%;">
+                            <svg width="24" height="24" viewBox="0 0 24 24" class="drop-shadow-md">
+                                <path d="M4 2 L20 12 L12 14 L9 22 Z" fill="#ef4444" stroke="#ffffff" stroke-width="2"/>
+                            </svg>
+                            <span id="pov-cursor-label" class="bg-red-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded shadow">Ratón</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <div class="text-xs font-mono-code font-bold uppercase text-cyan-400 mb-1.5">📦 Mejoras Activas del Jugador</div>
+                    <div id="pov-upgrades-badges" class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto bg-slate-950/70 p-2.5 rounded-xl border border-slate-800 text-xs">
+                        <span class="text-slate-500">Selecciona un jugador para inspeccionar sus mejoras.</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-4 bg-slate-900/95 border border-purple-500/50 rounded-2xl p-4 shadow-xl flex flex-col gap-3">
+                <h2 class="font-mono-code font-bold text-xs uppercase tracking-wider text-purple-400">🛠️ EDITAR ABSOLUTAMENTE TODO</h2>
+                <p id="admin-edit-target-label" class="text-xs text-slate-300">Editando a: <b class="text-yellow-400">Ningún jugador seleccionado</b></p>
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                    <div class="bg-slate-800/90 p-2.5 rounded-xl border border-slate-700">
+                        <label class="block text-[10px] font-bold text-amber-400 uppercase mb-1">Bananas 🍌</label>
+                        <div class="flex gap-1">
+                            <input id="edit-bananas-input" type="number" class="w-full bg-slate-950 border border-slate-600 rounded-lg px-2 py-1 text-white font-mono-code">
+                            <button type="button" onclick="window.adminApplyField('bananas')" class="bg-amber-500 text-slate-950 font-bold px-2 rounded-lg cursor-pointer">OK</button>
+                        </div>
+                    </div>
+                    <div class="bg-slate-800/90 p-2.5 rounded-xl border border-slate-700">
+                        <label class="block text-[10px] font-bold text-rose-400 uppercase mb-1">Fresas 🍓</label>
+                        <div class="flex gap-1">
+                            <input id="edit-strawberries-input" type="number" class="w-full bg-slate-950 border border-slate-600 rounded-lg px-2 py-1 text-white font-mono-code">
+                            <button type="button" onclick="window.adminApplyField('strawberries')" class="bg-rose-500 text-white font-bold px-2 rounded-lg cursor-pointer">OK</button>
+                        </div>
+                    </div>
+                    <div class="bg-slate-800/90 p-2.5 rounded-xl border border-slate-700">
+                        <label class="block text-[10px] font-bold text-cyan-400 uppercase mb-1">Nivel (1-7)</label>
+                        <div class="flex gap-1">
+                            <input id="edit-level-input" type="number" min="1" max="7" class="w-full bg-slate-950 border border-slate-600 rounded-lg px-2 py-1 text-white font-mono-code">
+                            <button type="button" onclick="window.adminApplyField('level')" class="bg-cyan-500 text-slate-950 font-bold px-2 rounded-lg cursor-pointer">OK</button>
+                        </div>
+                    </div>
+                    <div class="bg-slate-800/90 p-2.5 rounded-xl border border-slate-700">
+                        <label class="block text-[10px] font-bold text-indigo-400 uppercase mb-1">Fase Día/Noche</label>
+                        <div class="flex gap-1">
+                            <button type="button" onclick="window.adminSetPhase('DAY')" class="w-1/2 bg-yellow-400 text-slate-950 font-bold py-1 rounded-lg cursor-pointer">☀️ Día</button>
+                            <button type="button" onclick="window.adminSetPhase('NIGHT')" class="w-1/2 bg-indigo-600 text-white font-bold py-1 rounded-lg cursor-pointer">🌙 Noche</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5 text-xs">
+                    <button type="button" onclick="window.adminQuickAction('ADD_1M')" class="py-1.5 px-2 rounded-xl bg-emerald-600/30 hover:bg-emerald-600/50 border border-emerald-500 text-emerald-200 font-bold cursor-pointer">+1M 🍌</button>
+                    <button type="button" onclick="window.adminQuickAction('MAX_ALL')" class="py-1.5 px-2 rounded-xl bg-purple-600/30 hover:bg-purple-600/50 border border-purple-500 text-purple-200 font-bold cursor-pointer">⚡ Max Todo</button>
+                    <button type="button" onclick="window.adminQuickAction('RESET')" class="py-1.5 px-2 rounded-xl bg-red-600/30 hover:bg-red-600/50 border border-red-500 text-red-200 font-bold cursor-pointer">💀 Resetear</button>
+                </div>
+                <div class="flex-1 flex flex-col min-h-0">
+                    <div class="text-[11px] font-mono-code font-bold text-slate-400 uppercase mb-1.5">Modificar Niveles de Mejoras:</div>
+                    <div id="admin-upgrades-editor" class="space-y-1.5 overflow-y-auto max-h-[38vh] pr-1 flex-1"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="end-modal" class="hidden fixed inset-0 z-[9995] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-4 border-yellow-400 rounded-3xl max-w-md w-full p-6 text-center text-white shadow-2xl">
+            <div id="modal-emoji" class="text-6xl mb-3">💀</div>
+            <h2 id="modal-title" class="font-game text-3xl font-bold text-yellow-400 mb-2">¡HAS MUERTO!</h2>
+            <p id="modal-desc" class="text-sm text-slate-300 mb-6">Tocaste la banana en la oscuridad y empezaste desde cero.</p>
+            <button type="button" onclick="window.closeEndModal()"
+                class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 font-game font-bold text-lg shadow-lg cursor-pointer active:scale-95">
+                🔄 CONTINUAR JUGANDO
+            </button>
+        </div>
+    </div>
+
+    <script>
+        window.onerror = function(msg, src, line) {
+            const text = String(msg || '');
+            if (text.includes('WebSocket') || text.includes('Canvas')) return true;
+            const banner = document.getElementById('error-banner');
+            if (banner) {
+                banner.textContent = 'Aviso técnico: ' + text + ' (Línea ' + line + ')';
+                banner.classList.remove('hidden');
+            }
+            return false;
+        };
+
+        // Nerfeo base del 55% en todas las mejoras (0.45x de potencia); cada noche superada reduce el nerfeo un 6% (hasta eliminar el 55%)
+        const BASE_NERF_FACTOR = 0.45;
+        function getEffectiveNerfFactor(stateObj = gameState) {
+            const nights = Math.max(0, Math.min(10, Number(stateObj && stateObj.nightsCompleted) || 0));
+            const nerfeoRestantePct = Math.max(0, 55 - (nights * 6));
+            return (100 - nerfeoRestantePct) / 100;
+        }
+        // Objetivo final: 1 Billón (1.000.000.000.000)
+        const GOAL_ONE_TRILLION = 1000000000000;
+
+        // 6 mejoras exclusivas para Jugador 1 y 6 exclusivas para Jugador 2 en Dúo Compartido
+        const DUO_PLAYER1_EXCLUSIVE = [
+            'morePerClick', 'doubleBanana', 'bananaRain', 'hundredBananas', 'laBananza', 'diamondBanana'
+        ];
+        const DUO_PLAYER2_EXCLUSIVE = [
+            'bananaGen', 'tripleBanana', 'tenThousandBananas', 'bananicRitual', 'supremeGambler', 'bananaPortal'
+        ];
+
+        const LEVELS = [
+            { level: 1, name: 'Plantación Novata', goal: 150, nightDuration: 60 },
+            { level: 2, name: 'Selva Tropical', goal: 1200, nightDuration: 60 },
+            { level: 3, name: 'Templo del Potasio', goal: 10000, nightDuration: 60 },
+            { level: 4, name: 'Fábrica Bananera', goal: 65000, nightDuration: 60 },
+            { level: 5, name: 'Santuario Dorado', goal: 220000, nightDuration: 60 },
+            { level: 6, name: 'Dimensión Astral', goal: 550000, nightDuration: 60 },
+            { level: 7, name: 'Camino al Billón', goal: 1000000000000, nightDuration: 60 }
+        ];
+
+        const UPGRADES = [
+            { id: 'morePerClick', name: 'Más bananas por clic', icon: '👆', baseCost: 15, mult: 1.45, max: 999, desc: '+1 banana base por clic (nerfeado -55%).' },
+            { id: 'bananaGen', name: 'Generador de bananas', icon: '⚙️', baseCost: 40, mult: 1.5, max: 999, desc: '+2 bananas/s base (nerfeado -55%).' },
+            { id: 'doubleBanana', name: 'Doble banana', icon: '🍌🍌', baseCost: 120, mult: 2.2, max: 25, desc: 'Multiplica x2 por clic (nerfeado -55%).' },
+            { id: 'tripleBanana', name: 'Triple banana', icon: '🔱', baseCost: 450, mult: 2.6, max: 20, desc: 'Multiplica x3 por clic (nerfeado -55%).' },
+            { id: 'bananaRain', name: 'Lluvia de bananas', icon: '🌧️', baseCost: 300, mult: 1.85, max: 20, desc: 'Hace llover bananas clicables extra.' },
+            { id: 'bananaMonster', name: 'Monstruo de bananas', icon: '👹', baseCost: 500, mult: 2.5, max: 1, desc: '+6% riesgo de día, baja noche de 6% a 0,6%.' },
+            { id: 'antiDanger', name: 'Anti peligro', icon: '🛡️', baseCost: 350, mult: 1.9, max: 15, desc: 'Reduce un 2% el riesgo de morir por clic.' },
+            { id: 'silverBanana', name: 'Banana plateada', icon: '🥈', baseCost: 800, mult: 2.1, max: 15, desc: '+50% mult. global (nerfeado -55%).' },
+            { id: 'goldenBanana', name: 'Banana dorada', icon: '🥇', baseCost: 2500, mult: 2.4, max: 15, desc: '+150% mult. global (nerfeado -55%).' },
+            { id: 'bananaBar', name: 'Barra de bananas', icon: '⚡', baseCost: 1500, mult: 2.0, max: 10, desc: 'Carga frenesí al clicar para activar x4.' },
+            { id: 'impulseReduction', name: 'Reducción de impulso bananil', icon: '🧘', baseCost: 600, mult: 1.75, max: 5, desc: 'Calma el movimiento loco de la banana por la noche.' },
+            { id: 'hundredBananas', name: 'Cien bananas', icon: '💯', baseCost: 3200, mult: 1.65, max: 50, desc: '+100 bananas base por clic (nerfeado -55%).' },
+            { id: 'tenThousandBananas', name: 'Diez mil bananas', icon: '🔟', baseCost: 45000, mult: 1.8, max: 50, desc: '+10.000 bananas base por clic (nerfeado -55%).' },
+            { id: 'laBananza', name: 'La bananza', icon: '🎉', baseCost: 12000, mult: 2.7, max: 10, desc: 'Multiplica producción y lanza lluvia de bananas.' },
+            { id: 'bananicRitual', name: 'Ritual banánico', icon: '🕯️', baseCost: 18000, mult: 2.8, max: 10, desc: 'Sacrifica 20% de bananas por bonus permanente.' },
+            { id: 'diamondBanana', name: 'Banana de diamante', icon: '💎', baseCost: 60000, mult: 3.0, max: 10, desc: 'Potencia x5 ganancias (nerfeado -55%).' },
+            { id: 'sevenBanana', name: 'El siete de la banana', icon: '7️⃣', baseCost: 77777, mult: 1, max: 1, desc: '0,7% por clic de ganar al instante. Baja monstruo a 0,1%.' },
+            { id: 'sevenIncreases', name: 'El siete se incrementa', icon: '📈', baseCost: 95000, mult: 2.3, max: 10, desc: '+0,3% extra prob. de ganar con El Siete.' },
+            { id: 'supremeGambler', name: 'Gambleador supremo', icon: '🍓', baseCost: 8500, mult: 1, max: 1, desc: 'Cada 5 clics ganas fresas y desbloqueas el mercado.' },
+            { id: 'bananaPortal', name: 'Portal de bananas', icon: '🌀', baseCost: 25000, mult: 2.2, max: 10, desc: 'Desbloquea elementos para fusionar Celestial (x1000).' },
+            { id: 'caratona', name: 'Caratoña', icon: '🎭', baseCost: 250000, mult: 1, max: 2, desc: 'Paga 20% de tus bananas para robar 20% a otro jugador (máx. 2).' },
+            { id: 'mejoraKilometrica', name: 'Mejora kilométrica', icon: '📏', baseCost: 600000, mult: 2.2, max: 25, desc: '+1% producción por nivel de las 3 primeras mejoras.' },
+            { id: 'oneTrillionBananas', name: 'Un billón de bananas', icon: '👑', baseCost: 1000000000000, mult: 1, max: 1, desc: '¡Meta de 1 Billón! Cómprala para ganar la partida.' }
+        ];
+
+        // 7 mejoras de fresas (incluye 2 nuevas: Diez mil fresas y La fresa cósmica)
+        const STRAWBERRY_UPGRADES = [
+            { id: 'tenBerries', name: 'Diez fresas', icon: '🍓', baseCost: 5, mult: 1.8, max: 20, desc: '+2 fresas cada 5 clics y +150 valor.' },
+            { id: 'hundredBerries', name: 'Cien fresas', icon: '🧺', baseCost: 25, mult: 2.0, max: 15, desc: '+10 fresas cada 5 clics y +1.000 valor.' },
+            { id: 'thousandBerries', name: 'Mil fresas', icon: '🚚', baseCost: 150, mult: 2.2, max: 10, desc: '+50 fresas cada 5 clics y +8.000 valor.' },
+            { id: 'goldenBerry', name: 'La fresa dorada', icon: '🌟', baseCost: 80, mult: 2.4, max: 10, desc: 'Multiplica fresas y valor (nerfeado -55%).' },
+            { id: 'platinumBerry', name: 'La fresa platinada', icon: '💠', baseCost: 400, mult: 2.8, max: 10, desc: 'Gran impulso de fresas y valor (nerfeado -55%).' },
+            { id: 'tenThousandBerries', name: 'Diez mil fresas', icon: '🌋', baseCost: 1800, mult: 2.5, max: 10, desc: 'Nueva: +250 fresas cada 5 clics y +50.000 valor.' },
+            { id: 'cosmicBerry', name: 'La fresa cósmica', icon: '🌌', baseCost: 5000, mult: 3.1, max: 10, desc: 'Nueva: Potencia masiva de fresas y valor estelar.' }
+        ];
+
+        let playerId = 'p_' + Math.random().toString(36).substring(2, 9);
+        let playerName = 'Jugador';
+        let isAdminMode = false;
+        let gameMode = 'STANDARD'; // 'STANDARD' | 'SHARED_DUO'
+        let duoSlot = 1; // 1 o 2
+        let roomCode = '';
+        let isHost = false;
+        let isMuted = false;
+
+        let roomPlayers = {};
+        let selectedAdminTargetId = null;
+
+        let peer = null;
+        let hostConn = null;
+        let clientConns = [];
+        let bcChannel = null;
+        let cursorPos = { x: 50, y: 50 };
+
+        const P2P_CONFIG = {
+            config: {
+                iceServers: [
+                    { urls: 'stun:stun.l.google.com:19302' },
+                    { urls: 'stun:stun1.l.google.com:19302' }
+                ],
+                iceTransportPolicy: 'all'
+            },
+            debug: 0
+        };
+
+        function createInitialState() {
+            return {
+                bananas: 0,
+                strawberries: 0,
+                totalClicks: 0,
+                level: 1,
+                nightsCompleted: 0,
+                phase: 'DAY',
+                nightTimeLeft: 60,
+                nightClicks: 0,
+                frenzyCharge: 0,
+                frenzyActive: false,
+                frenzyTimer: 0,
+                status: 'Jugando',
+                upgrades: {},
+                berryUpgrades: {},
+                elements: { toxic: 0, water: 0, fire: 0, lightning: 0 },
+                celestialCreated: 0,
+                activeEvent: 'NONE',
+                eventTimeLeft: 0,
+                explodedCooldown: 0
+            };
+        }
+
+        let gameState = createInitialState();
+
+        // Selección de modo y rol de Dúo Compartido en el lobby
+        window.selectGameMode = function(mode) {
+            gameMode = mode;
+            const stdBtn = document.getElementById('mode-btn-standard');
+            const duoBtn = document.getElementById('mode-btn-duo');
+            const slotBox = document.getElementById('duo-slot-selector');
+            if (mode === 'SHARED_DUO') {
+                stdBtn.className = 'p-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 text-slate-700 font-game font-bold text-xs sm:text-sm text-left cursor-pointer transition-all';
+                duoBtn.className = 'p-2.5 rounded-2xl border-2 border-purple-500 bg-purple-100 text-purple-950 font-game font-bold text-xs sm:text-sm text-left cursor-pointer transition-all';
+                slotBox.classList.remove('hidden');
+            } else {
+                stdBtn.className = 'p-2.5 rounded-2xl border-2 border-amber-500 bg-amber-100 text-amber-950 font-game font-bold text-xs sm:text-sm text-left cursor-pointer transition-all';
+                duoBtn.className = 'p-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 text-slate-700 font-game font-bold text-xs sm:text-sm text-left cursor-pointer transition-all';
+                slotBox.classList.add('hidden');
+            }
+        };
+
+        window.selectDuoSlot = function(slot) {
+            duoSlot = slot;
+            const b1 = document.getElementById('slot-btn-1');
+            const b2 = document.getElementById('slot-btn-2');
+            b1.className = slot === 1
+                ? 'py-1.5 px-2.5 rounded-xl bg-purple-600 text-white font-bold cursor-pointer'
+                : 'py-1.5 px-2.5 rounded-xl bg-purple-200 text-purple-900 font-bold cursor-pointer';
+            b2.className = slot === 2
+                ? 'py-1.5 px-2.5 rounded-xl bg-purple-600 text-white font-bold cursor-pointer'
+                : 'py-1.5 px-2.5 rounded-xl bg-purple-200 text-purple-900 font-bold cursor-pointer';
+        };
+
+        function isUpgradeLockedForMe(upgId) {
+            if (gameMode !== 'SHARED_DUO' || isAdminMode) return false;
+            if (duoSlot === 1) {
+                return DUO_PLAYER2_EXCLUSIVE.includes(upgId);
+            } else {
+                return DUO_PLAYER1_EXCLUSIVE.includes(upgId);
+            }
+        }
+
+        function updatePointerCoords(clientX, clientY) {
+            if (!roomCode || isAdminMode) return;
+            const w = Math.max(1, window.innerWidth);
+            const h = Math.max(1, window.innerHeight);
+            cursorPos.x = Math.max(0, Math.min(100, (clientX / w) * 100));
+            cursorPos.y = Math.max(0, Math.min(100, (clientY / h) * 100));
+        }
+        window.addEventListener('mousemove', (e) => updatePointerCoords(e.clientX, e.clientY), { passive: true });
+        window.addEventListener('touchmove', (e) => {
+            if (e.touches && e.touches[0]) updatePointerCoords(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+
+        let audioCtx = null;
+        function playTone(freq, type = 'sine', duration = 0.08, vol = 0.12) {
+            if (isMuted) return;
+            try {
+                if (!audioCtx) {
+                    const Ctx = window.AudioContext || window.webkitAudioContext;
+                    if (Ctx) audioCtx = new Ctx();
+                }
+                if (!audioCtx) return;
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        window.toggleMute = function() {
+            isMuted = !isMuted;
+            const btn = document.getElementById('btn-mute');
+            if (btn) btn.textContent = isMuted ? '🔇' : '🔊';
+        };
+
+        function formatNumber(num) {
+            if (!isFinite(num) || isNaN(num)) return '0';
+            if (num < 1000) return Math.floor(num).toLocaleString('es-ES');
+            const suffixes = ['', 'K', 'M', 'MM', 'B', 'T', 'Qa'];
+            const tier = Math.floor(Math.log10(Math.abs(num)) / 3);
+            if (tier >= suffixes.length) return num.toExponential(2);
+            const scaled = num / Math.pow(10, tier * 3);
+            return scaled.toFixed(scaled < 10 ? 2 : 1) + suffixes[tier];
+        }
+
+        let toastTimeout = null;
+        function showToast(msg) {
+            const box = document.getElementById('toast-box');
+            if (!box) return;
+            box.textContent = msg;
+            box.classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => box.classList.add('hidden'), 3000);
+        }
+
+        function spawnShockwave(x, y, color = '#facc15') {
+            const ring = document.createElement('div');
+            ring.className = 'shockwave-ring';
+            ring.style.left = (x || window.innerWidth / 2) + 'px';
+            ring.style.top = (y || window.innerHeight / 2) + 'px';
+            ring.style.borderColor = color;
+            document.body.appendChild(ring);
+            setTimeout(() => ring.remove(), 560);
+        }
+
+        function spawnFloatingText(x, y, text, color = '#ca8a04') {
+            const el = document.createElement('div');
+            el.className = 'floating-text text-lg sm:text-xl';
+            el.style.left = (x || window.innerWidth / 2) + 'px';
+            el.style.top = (y || window.innerHeight / 2) + 'px';
+            el.style.color = color;
+            el.textContent = text;
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 850);
+        }
+
+        function spawnRollingBanana() {
+            const el = document.createElement('div');
+            el.className = 'rolling-banana';
+            el.textContent = '🍌';
+            el.title = '¡Banana rodante! Haz clic para recoger bonus';
+            el.onclick = function(e) {
+                e.stopPropagation();
+                const bonus = Math.max(25, Math.floor(getBananasPerClick() * 8 * getEffectiveNerfFactor()));
+                gameState.bananas += bonus;
+                playTone(840, 'triangle', 0.14, 0.16);
+                spawnShockwave(e.clientX, e.clientY, '#fde047');
+                spawnFloatingText(e.clientX, e.clientY, `🛞 +${formatNumber(bonus)} 🍌`, '#eab308');
+                el.remove();
+                renderUI();
+            };
+            document.body.appendChild(el);
+            setTimeout(() => { if (el.parentNode) el.remove(); }, 4700);
+        }
+
+        function updateNetBadge(text, mode = 'wifi') {
+            const badge = document.getElementById('net-status-badge');
+            const adminBadge = document.getElementById('admin-net-badge');
+            const dotColor = mode === 'connected' ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500';
+            if (badge) {
+                badge.className = mode === 'connected'
+                    ? 'text-xs font-bold px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-900 flex items-center gap-1.5'
+                    : 'text-xs font-bold px-2.5 py-1 rounded-xl bg-amber-100 text-amber-950 flex items-center gap-1.5';
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full ${dotColor}"></span> ${text}`;
+            }
+            if (adminBadge) adminBadge.textContent = '● ' + text;
+        }
+
+        // =====================================================================
+        // CÁLCULOS CON NERFEO GLOBAL DEL 55% (NERF_FACTOR = 0.45)
+        // =====================================================================
+        function getUpgradeLevel(id, stateObj = gameState) {
+            return (stateObj.upgrades && stateObj.upgrades[id]) ? stateObj.upgrades[id] : 0;
+        }
+        function getBerryUpgradeLevel(id, stateObj = gameState) {
+            return (stateObj.berryUpgrades && stateObj.berryUpgrades[id]) ? stateObj.berryUpgrades[id] : 0;
+        }
+
+        function getGlobalMultiplier(stateObj = gameState) {
+            let mult = 1;
+            const nf = getEffectiveNerfFactor(stateObj);
+            mult *= (1 + getUpgradeLevel('silverBanana', stateObj) * 0.5 * nf);
+            mult *= (1 + getUpgradeLevel('goldenBanana', stateObj) * 1.5 * nf);
+            if (getUpgradeLevel('laBananza', stateObj) > 0) {
+                mult *= Math.pow(1 + 2.0 * nf, getUpgradeLevel('laBananza', stateObj));
+            }
+            if (getUpgradeLevel('bananicRitual', stateObj) > 0) {
+                mult *= Math.pow(1 + 1.5 * nf, getUpgradeLevel('bananicRitual', stateObj));
+            }
+            if (getUpgradeLevel('diamondBanana', stateObj) > 0) {
+                mult *= Math.pow(1 + 4.0 * nf, getUpgradeLevel('diamondBanana', stateObj));
+            }
+            if ((stateObj.celestialCreated || 0) > 0) {
+                mult *= Math.pow(1000 * nf, stateObj.celestialCreated);
+            }
+            if (stateObj.frenzyActive) mult *= 4;
+
+            const kmLvl = getUpgradeLevel('mejoraKilometrica', stateObj);
+            if (kmLvl > 0) {
+                const firstThreeLevels =
+                    getUpgradeLevel('morePerClick', stateObj) +
+                    getUpgradeLevel('bananaGen', stateObj) +
+                    getUpgradeLevel('doubleBanana', stateObj);
+                mult *= (1 + (firstThreeLevels * 0.01 * kmLvl * nf));
+            }
+
+            if (stateObj.activeEvent === 'HACKER') {
+                mult *= 0.95;
+            }
+            return mult;
+        }
+
+        function getBananasPerClick(stateObj = gameState) {
+            const nf = getEffectiveNerfFactor(stateObj);
+            let base = 1
+                + getUpgradeLevel('morePerClick', stateObj) * 1 * nf
+                + getUpgradeLevel('hundredBananas', stateObj) * 100 * nf
+                + getUpgradeLevel('tenThousandBananas', stateObj) * 10000 * nf;
+            if (getUpgradeLevel('doubleBanana', stateObj) > 0) {
+                base *= Math.pow(1 + 1.0 * nf, getUpgradeLevel('doubleBanana', stateObj));
+            }
+            if (getUpgradeLevel('tripleBanana', stateObj) > 0) {
+                base *= Math.pow(1 + 2.0 * nf, getUpgradeLevel('tripleBanana', stateObj));
+            }
+            return base * getGlobalMultiplier(stateObj);
+        }
+
+        function getBananasPerSecond(stateObj = gameState) {
+            const nf = getEffectiveNerfFactor(stateObj);
+            const base = getUpgradeLevel('bananaGen', stateObj) * 2 * nf;
+            return base * getGlobalMultiplier(stateObj);
+        }
+
+        function getDeathChancePerClick() {
+            const hasSeven = getUpgradeLevel('sevenBanana') > 0;
+            const hasMonster = getUpgradeLevel('bananaMonster') > 0;
+            const antiDanger = getUpgradeLevel('antiDanger') * 2;
+            if (gameState.phase === 'NIGHT') {
+                const perClick = hasSeven ? 0.1 : (hasMonster ? 0.6 : 6.0);
+                return Math.max(0.1, (gameState.nightClicks + 1) * perClick - antiDanger);
+            } else {
+                if (!hasMonster) return 0;
+                const baseDay = hasSeven ? 0.1 : 6.0;
+                return Math.max(0.1, baseDay - antiDanger);
+            }
+        }
+
+        function getSevenWinChance() {
+            if (getUpgradeLevel('sevenBanana') <= 0) return 0;
+            return 0.7 + getUpgradeLevel('sevenIncreases') * 0.3;
+        }
+
+        function getStrawberriesPer5Clicks() {
+            const nf = getEffectiveNerfFactor();
+            let amount = 1
+                + getBerryUpgradeLevel('tenBerries') * 2 * nf
+                + getBerryUpgradeLevel('hundredBerries') * 10 * nf
+                + getBerryUpgradeLevel('thousandBerries') * 50 * nf
+                + getBerryUpgradeLevel('tenThousandBerries') * 250 * nf;
+            if (getBerryUpgradeLevel('goldenBerry') > 0) {
+                amount *= Math.pow(1 + 1.5 * nf, getBerryUpgradeLevel('goldenBerry'));
+            }
+            if (getBerryUpgradeLevel('platinumBerry') > 0) {
+                amount *= Math.pow(1 + 4.0 * nf, getBerryUpgradeLevel('platinumBerry'));
+            }
+            if (getBerryUpgradeLevel('cosmicBerry') > 0) {
+                amount *= Math.pow(1 + 9.0 * nf, getBerryUpgradeLevel('cosmicBerry'));
+            }
+            return Math.max(1, Math.floor(amount));
+        }
+
+        function getStrawberryBananaValue() {
+            const nf = getEffectiveNerfFactor();
+            let val = 250
+                + getBerryUpgradeLevel('tenBerries') * 150 * nf
+                + getBerryUpgradeLevel('hundredBerries') * 1000 * nf
+                + getBerryUpgradeLevel('thousandBerries') * 8000 * nf
+                + getBerryUpgradeLevel('tenThousandBerries') * 50000 * nf;
+            if (getBerryUpgradeLevel('goldenBerry') > 0) {
+                val *= Math.pow(1 + 1.5 * nf, getBerryUpgradeLevel('goldenBerry'));
+            }
+            if (getBerryUpgradeLevel('platinumBerry') > 0) {
+                val *= Math.pow(1 + 4.0 * nf, getBerryUpgradeLevel('platinumBerry'));
+            }
+            if (getBerryUpgradeLevel('cosmicBerry') > 0) {
+                val *= Math.pow(1 + 12.0 * nf, getBerryUpgradeLevel('cosmicBerry'));
+            }
+            return Math.floor(val * getGlobalMultiplier());
+        }
+
+        function checkOneTrillionGoal() {
+            if (gameState.phase !== 'VICTORY' && gameState.bananas >= GOAL_ONE_TRILLION) {
+                triggerVictory('¡Alcanzaste 1 BILLÓN de bananas y completaste el objetivo final!');
+                return true;
+            }
+            return false;
+        }
+
+        // =====================================================================
+        // ACCIONES DEL JUGADOR
+        // =====================================================================
+        window.handleBananaClick = function(ev) {
+            if (gameState.phase === 'VICTORY') return;
+            if (gameState.activeEvent === 'ICE') {
+                showToast(`❄️ ¡Banana congelada! Espera ${Math.ceil(gameState.eventTimeLeft)}s.`);
+                return;
+            }
+            if (gameState.explodedCooldown > 0) {
+                showToast(`💥 ¡Banana explotada! Espera ${Math.ceil(gameState.explodedCooldown)}s.`);
+                return;
+            }
+
+            const cx = ev && ev.clientX ? ev.clientX : window.innerWidth / 2;
+            const cy = ev && ev.clientY ? ev.clientY : window.innerHeight / 2;
+            updatePointerCoords(cx, cy);
+
+            if (gameState.activeEvent === 'FIRE' && Math.random() < 0.01) {
+                gameState.explodedCooldown = 15;
+                playTone(95, 'sawtooth', 0.45, 0.25);
+                spawnShockwave(cx, cy, '#f97316');
+                showToast('💥 ¡LA BANANA EXPLOTÓ POR EL FUEGO! Espera 15s.');
+                pushRoomEvent(`💥 ¡La banana de ${playerName} explotó en el Evento Fuego!`, 'text-orange-500 font-bold');
+                renderUI();
+                syncMyState();
+                return;
+            }
+
+            const btn = document.getElementById('banana-btn');
+            if (btn) {
+                btn.classList.add('banana-clicked');
+                setTimeout(() => btn.classList.remove('banana-clicked'), 70);
+            }
+            spawnShockwave(cx, cy, gameState.activeEvent === 'HACKER' ? '#4ade80' : '#facc15');
+
+            const sevenChance = getSevenWinChance();
+            if (sevenChance > 0 && Math.random() * 100 < sevenChance) {
+                triggerVictory('¡EL SIETE DE LA BANANA! Activaste la probabilidad legendaria.');
+                return;
+            }
+
+            const deathRisk = getDeathChancePerClick();
+            if (gameState.phase === 'NIGHT') gameState.nightClicks++;
+            if (deathRisk > 0 && Math.random() * 100 < deathRisk) {
+                triggerDeath(gameState.phase === 'NIGHT'
+                    ? `Tocaste la banana en la noche (${deathRisk.toFixed(1)}% de riesgo).`
+                    : `¡El Monstruo de Bananas te atrapó de día (${deathRisk.toFixed(1)}%)!`);
+                return;
+            }
+
+            let gain = getBananasPerClick();
+            let isNightJackpot = false;
+            if (gameState.phase === 'NIGHT' && Math.random() < 0.01) {
+                gain *= 10;
+                isNightJackpot = true;
+            }
+
+            gameState.bananas += gain;
+            gameState.totalClicks++;
+
+            if (getUpgradeLevel('bananaBar') > 0 && !gameState.frenzyActive) {
+                gameState.frenzyCharge += 5 + getUpgradeLevel('bananaBar') * 2;
+                if (gameState.frenzyCharge >= 100) {
+                    gameState.frenzyCharge = 100;
+                    gameState.frenzyActive = true;
+                    gameState.frenzyTimer = 8;
+                    playTone(780, 'triangle', 0.25, 0.18);
+                    showToast('⚡ ¡BARRA DE BANANAS LLENA! Frenesí x4 por 8s');
+                }
+            }
+
+            if (getUpgradeLevel('supremeGambler') > 0 && gameState.totalClicks % 5 === 0) {
+                const earnedBerries = getStrawberriesPer5Clicks();
+                gameState.strawberries += earnedBerries;
+                spawnFloatingText(cx + 35, cy - 25, `+${formatNumber(earnedBerries)} 🍓`, '#f43f5e');
+            }
+
+            const portalLvl = getUpgradeLevel('bananaPortal');
+            if (portalLvl > 0 && Math.random() < Math.min(0.45, 0.08 * portalLvl)) {
+                const keys = ['toxic', 'water', 'fire', 'lightning'];
+                const icons = { toxic: '☣️', water: '💧', fire: '🔥', lightning: '⚡' };
+                const chosen = keys[Math.floor(Math.random() * keys.length)];
+                gameState.elements[chosen]++;
+                spawnFloatingText(cx - 35, cy - 30, `+1 ${icons[chosen]}`, '#a855f7');
+            }
+
+            if (isNightJackpot) {
+                playTone(880, 'sawtooth', 0.25, 0.18);
+                spawnFloatingText(cx, cy - 20, `🔥 ¡x10 NOCTURNO! +${formatNumber(gain)}`, '#34d399');
+            } else {
+                playTone(320 + Math.min(400, (gameState.totalClicks % 15) * 20), 'sine', 0.06, 0.1);
+                const floatColor = gameState.activeEvent === 'HACKER' ? '#4ade80' : (gameState.phase === 'NIGHT' ? '#fde047' : '#b45309');
+                spawnFloatingText(cx, cy - 10, `+${formatNumber(gain)} 🍌`, floatColor);
+            }
+
+            if (checkOneTrillionGoal()) return;
+            renderUI();
+        };
+
+        function getUpgradeCost(upg, currentLvl) {
+            if (upg.id === 'caratona') {
+                return Math.max(100, Math.floor(gameState.bananas * 0.20));
+            }
+            return Math.floor(upg.baseCost * Math.pow(upg.mult, currentLvl));
+        }
+
+        window.buyUpgrade = function(id) {
+            if (isUpgradeLockedForMe(id)) {
+                showToast('🔒 Esta mejora está bloqueada para tu rol en Dúo Compartido.');
+                return;
+            }
+            const upg = UPGRADES.find(u => u.id === id);
+            if (!upg) return;
+            const currentLvl = getUpgradeLevel(id);
+            if (currentLvl >= upg.max) return;
+
+            const cost = getUpgradeCost(upg, currentLvl);
+            if (gameState.bananas < cost) {
+                showToast('❌ No tienes suficientes bananas');
+                return;
+            }
+
+            if (id === 'caratona') {
+                const others = Object.values(roomPlayers).filter(p => p.id !== playerId && !p.isAdmin && p.bananas > 0);
+                gameState.bananas -= cost;
+                gameState.upgrades[id] = currentLvl + 1;
+                playTone(620, 'sawtooth', 0.2, 0.18);
+                if (others.length > 0) {
+                    others.sort((a, b) => b.bananas - a.bananas);
+                    const victim = others[0];
+                    const stolenAmount = Math.floor(victim.bananas * 0.20);
+                    gameState.bananas += stolenAmount;
+                    sendNetworkCommand({ type: 'STEAL_20', targetId: victim.id, thiefName: playerName, stolenAmount });
+                    showToast(`🎭 ¡Caratoña! Robaste ${formatNumber(stolenAmount)} 🍌 a ${victim.name}`);
+                    pushRoomEvent(`🎭 ${playerName} usó Caratoña contra ${victim.name}.`, 'text-fuchsia-500 font-bold');
+                } else {
+                    const bonusBank = Math.floor(cost * 1.25);
+                    gameState.bananas += bonusBank;
+                    showToast(`🎭 ¡Caratoña! Robaste ${formatNumber(bonusBank)} 🍌 del banco.`);
+                }
+                if (checkOneTrillionGoal()) return;
+                renderShop();
+                renderUI();
+                syncMyState();
+                return;
+            }
+
+            gameState.bananas -= cost;
+            gameState.upgrades[id] = currentLvl + 1;
+            playTone(540, 'triangle', 0.12, 0.15);
+
+            if (id === 'bananicRitual') {
+                gameState.bananas = Math.floor(gameState.bananas * 0.8);
+                showToast('🕯️ ¡Ritual banánico comprado!');
+            } else if (id === 'laBananza') {
+                for (let i = 0; i < 6; i++) spawnFallingBanana();
+                spawnRollingBanana();
+                showToast('🎉 ¡LA BANANZA activada!');
+            } else if (id === 'oneTrillionBananas') {
+                triggerVictory('¡Compraste Un billón de bananas y completaste la meta definitiva!');
+                return;
+            } else {
+                showToast(`✅ Comprado: ${upg.name} (Nv.${currentLvl + 1})`);
+            }
+
+            if (checkOneTrillionGoal()) return;
+            renderShop();
+            renderUI();
+            syncMyState();
+        };
+
+        window.buyBerryUpgrade = function(id) {
+            const upg = STRAWBERRY_UPGRADES.find(u => u.id === id);
+            if (!upg) return;
+            const currentLvl = getBerryUpgradeLevel(id);
+            if (currentLvl >= upg.max) return;
+            const cost = Math.floor(upg.baseCost * Math.pow(upg.mult, currentLvl));
+            if (gameState.strawberries < cost) {
+                showToast('❌ No tienes suficientes fresas 🍓');
+                return;
+            }
+            gameState.strawberries -= cost;
+            gameState.berryUpgrades[id] = currentLvl + 1;
+            playTone(660, 'triangle', 0.12, 0.15);
+            showToast(`🍓 Mejorado: ${upg.name} (Nv.${currentLvl + 1})`);
+            renderBerryUpgrades();
+            renderUI();
+            syncMyState();
+        };
+
+        window.exchangeStrawberries = function() {
+            if (gameState.strawberries <= 0) {
+                showToast('No tienes fresas para cambiar 🍓');
+                return;
+            }
+            const totalBananas = gameState.strawberries * getStrawberryBananaValue();
+            const count = gameState.strawberries;
+            gameState.strawberries = 0;
+            gameState.bananas += totalBananas;
+            playTone(740, 'sine', 0.18, 0.16);
+            showToast(`🍓 Cambiaste ${formatNumber(count)} fresas por ${formatNumber(totalBananas)} 🍌`);
+            if (checkOneTrillionGoal()) return;
+            renderUI();
+            syncMyState();
+        };
+
+        window.fuseCelestialBanana = function() {
+            const el = gameState.elements;
+            if (el.toxic < 1 || el.water < 1 || el.fire < 1 || el.lightning < 1) {
+                showToast('Necesitas 1 de cada elemento');
+                return;
+            }
+            el.toxic--; el.water--; el.fire--; el.lightning--;
+            gameState.celestialCreated++;
+            playTone(920, 'triangle', 0.35, 0.2);
+            showToast('✨ ¡BANANA CELESTIAL FUSIONADA!');
+            renderUI();
+            syncMyState();
+        };
+
+        function applyBodyTheme() {
+            document.body.classList.remove('theme-day', 'theme-night', 'theme-hacker', 'theme-fire', 'theme-ice', 'theme-admin', 'hacker-scanlines');
+            if (isAdminMode) { document.body.classList.add('theme-admin'); return; }
+            if (gameState.activeEvent === 'HACKER') document.body.classList.add('theme-hacker', 'hacker-scanlines');
+            else if (gameState.activeEvent === 'FIRE') document.body.classList.add('theme-fire');
+            else if (gameState.activeEvent === 'ICE') document.body.classList.add('theme-ice');
+            else if (gameState.phase === 'NIGHT') document.body.classList.add('theme-night');
+            else document.body.classList.add('theme-day');
+        }
+
+        function activateSpecialEvent(eventType) {
+            if (eventType === 'HACKER') {
+                gameState.activeEvent = 'HACKER';
+                gameState.eventTimeLeft = 60;
+                gameState.explodedCooldown = 0;
+                playTone(260, 'square', 0.3, 0.16);
+                showToast('👾 ¡EVENTO HACKER! -5% en bananas por 60s.');
+            } else if (eventType === 'FIRE') {
+                gameState.activeEvent = 'FIRE';
+                gameState.eventTimeLeft = 60;
+                gameState.explodedCooldown = 0;
+                playTone(190, 'sawtooth', 0.35, 0.18);
+                showToast('🔥 ¡EVENTO FUEGO! 1% de explotar por clic.');
+            } else if (eventType === 'ICE') {
+                gameState.activeEvent = 'ICE';
+                gameState.eventTimeLeft = 30;
+                gameState.explodedCooldown = 0;
+                playTone(680, 'sine', 0.35, 0.18);
+                showToast('❄️ ¡EVENTO HIELO! Banana congelada 30s.');
+            }
+            applyBodyTheme();
+            renderUI();
+            syncMyState();
+        }
+
+        window.startNightPhase = function() {
+            if (gameState.phase !== 'DAY') return;
+            const lvlCfg = LEVELS[Math.min(gameState.level - 1, LEVELS.length - 1)];
+            gameState.phase = 'NIGHT';
+            gameState.nightTimeLeft = lvlCfg.nightDuration;
+            gameState.nightClicks = 0;
+            applyBodyTheme();
+            playTone(180, 'sawtooth', 0.4, 0.18);
+            showToast(`🌙 ¡Noche del Nivel ${gameState.level}! No toques la banana por 60s.`);
+            renderUI();
+            syncMyState();
+        };
+
+        function completeNightPhase() {
+            playTone(620, 'triangle', 0.3, 0.18);
+            gameState.nightsCompleted = (gameState.nightsCompleted || 0) + 1;
+            const nerfRestante = Math.max(0, 55 - (gameState.nightsCompleted * 6));
+            pushRoomEvent(`🌙 ¡${playerName} superó una noche! Nerfeo de mejoras reducido a -${nerfRestante}%.`, 'text-emerald-400 font-bold');
+            if (gameState.level >= 7) {
+                triggerVictory('¡Sobreviviste a los 7 niveles y sus noches!');
+                return;
+            }
+            gameState.level++;
+            gameState.phase = 'DAY';
+            gameState.nightClicks = 0;
+            applyBodyTheme();
+            showToast(`☀️ ¡Amaneció! Nivel ${gameState.level}/7 • Nerfeo ahora en -${nerfRestante}%`);
+            renderUI();
+            syncMyState();
+        }
+
+        function triggerDeath(reason) {
+            playTone(110, 'sawtooth', 0.55, 0.22);
+            pushRoomEvent(`💀 ${playerName} murió y volvió a empezar.`, 'text-red-500 font-bold');
+            gameState = createInitialState();
+            applyBodyTheme();
+            document.getElementById('modal-emoji').textContent = '💀';
+            document.getElementById('modal-title').textContent = '¡HAS MUERTO!';
+            document.getElementById('modal-desc').textContent = reason;
+            document.getElementById('end-modal').classList.remove('hidden');
+            renderShop();
+            renderBerryUpgrades();
+            renderUI();
+            syncMyState();
+        }
+
+        function triggerVictory(reason) {
+            gameState.phase = 'VICTORY';
+            gameState.status = '👑 Ganador';
+            playTone(880, 'triangle', 0.5, 0.22);
+            pushRoomEvent(`👑 ¡${playerName} ALCANZÓ LA VICTORIA (1 BILLÓN)!`, 'text-yellow-500 font-bold');
+            document.getElementById('modal-emoji').textContent = '👑';
+            document.getElementById('modal-title').textContent = '¡VICTORIA DE 1 BILLÓN!';
+            document.getElementById('modal-desc').textContent = reason;
+            document.getElementById('end-modal').classList.remove('hidden');
+            renderUI();
+            syncMyState();
+        }
+
+        window.closeEndModal = function() {
+            document.getElementById('end-modal').classList.add('hidden');
+        };
+
+        function spawnFallingBanana() {
+            const el = document.createElement('div');
+            el.className = 'falling-banana';
+            el.textContent = '🍌';
+            el.style.left = (10 + Math.random() * 80) + 'vw';
+            el.onclick = function(e) {
+                e.stopPropagation();
+                const bonus = Math.max(10, Math.floor(getBananasPerClick() * 5 * getEffectiveNerfFactor()));
+                gameState.bananas += bonus;
+                playTone(720, 'sine', 0.1, 0.14);
+                spawnFloatingText(e.clientX, e.clientY, `+${formatNumber(bonus)} 🍌`, '#eab308');
+                el.remove();
+                checkOneTrillionGoal();
+                renderUI();
+            };
+            document.body.appendChild(el);
+            setTimeout(() => { if (el.parentNode) el.remove(); }, 4300);
+        }
+
+        // =====================================================================
+        // SINCRONIZACIÓN DE SALA (LOCALSTORAGE + BROADCASTCHANNEL + P2P PEERJS)
+        // =====================================================================
+        function getPlayerTelemetry() {
+            return {
+                id: playerId,
+                name: playerName,
+                isAdmin: isAdminMode,
+                gameMode,
+                duoSlot,
+                bananas: Math.floor(gameState.bananas),
+                strawberries: Math.floor(gameState.strawberries),
+                level: gameState.level,
+                nightsCompleted: gameState.nightsCompleted || 0,
+                phase: gameState.phase,
+                status: gameState.status,
+                bpc: getBananasPerClick(),
+                bps: getBananasPerSecond(),
+                upgrades: { ...gameState.upgrades },
+                berryUpgrades: { ...gameState.berryUpgrades },
+                elements: { ...gameState.elements },
+                celestialCreated: gameState.celestialCreated,
+                activeEvent: gameState.activeEvent,
+                eventTimeLeft: Math.ceil(gameState.eventTimeLeft),
+                explodedCooldown: Math.ceil(gameState.explodedCooldown),
+                cursor: { x: cursorPos.x, y: cursorPos.y },
+                lastSeen: Date.now()
+            };
+        }
+
+        function writeRoomStorage(payload) {
+            if (!roomCode) return;
+            try {
+                localStorage.setItem('banana_room_msg_' + roomCode, JSON.stringify({ ...payload, _ts: Date.now() + '_' + Math.random() }));
+            } catch (e) {}
+        }
+
+        window.addEventListener('storage', function(e) {
+            if (!roomCode || !e || e.key !== 'banana_room_msg_' + roomCode || !e.newValue) return;
+            try {
+                const parsed = JSON.parse(e.newValue);
+                handleIncomingCommand(parsed);
+            } catch (err) {}
+        });
+
+        function cleanupP2P() {
+            if (bcChannel) { try { bcChannel.close(); } catch (e) {} bcChannel = null; }
+            if (hostConn) { try { hostConn.close(); } catch (e) {} hostConn = null; }
+            clientConns.forEach(c => { try { c.close(); } catch (e) {} });
+            clientConns = [];
+            if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+        }
+
+        function broadcastToPeers(payload) {
+            try {
+                if (isHost) {
+                    clientConns.forEach(conn => { if (conn && conn.open) conn.send(payload); });
+                } else if (hostConn && hostConn.open) {
+                    hostConn.send(payload);
+                }
+            } catch (e) {}
+        }
+
+        function sendNetworkCommand(cmd) {
+            writeRoomStorage(cmd);
+            if (bcChannel) { try { bcChannel.postMessage(cmd); } catch (e) {} }
+            if (isHost) broadcastToPeers(cmd);
+            else if (hostConn && hostConn.open) { try { hostConn.send(cmd); } catch (e) {} }
+        }
+
+        function applySharedDuoState(remoteState) {
+            if (gameMode !== 'SHARED_DUO' || isAdminMode || !remoteState) return;
+            if (typeof remoteState.bananas === 'number') gameState.bananas = remoteState.bananas;
+            if (typeof remoteState.strawberries === 'number') gameState.strawberries = remoteState.strawberries;
+            if (typeof remoteState.level === 'number') gameState.level = remoteState.level;
+            if (typeof remoteState.nightsCompleted === 'number') gameState.nightsCompleted = remoteState.nightsCompleted;
+            if (remoteState.phase) gameState.phase = remoteState.phase;
+            if (remoteState.upgrades) gameState.upgrades = { ...gameState.upgrades, ...remoteState.upgrades };
+            if (remoteState.berryUpgrades) gameState.berryUpgrades = { ...gameState.berryUpgrades, ...remoteState.berryUpgrades };
+            applyBodyTheme();
+            renderShop();
+            renderBerryUpgrades();
+            renderUI();
+        }
+
+        function handleIncomingCommand(data) {
+            if (!data || !data.type) return;
+
+            if (data.type === 'PLAYER_UPDATE' && data.player) {
+                const prev = roomPlayers[data.player.id];
+                roomPlayers[data.player.id] = data.player;
+                if (gameMode === 'SHARED_DUO' && !isAdminMode && data.player.id !== playerId && !data.player.isAdmin) {
+                    if (!prev || data.player.lastSeen > prev.lastSeen) {
+                        applySharedDuoState(data.player);
+                    }
+                }
+                refreshListsAfterNetwork();
+                if (isHost) broadcastToPeers({ type: 'STATE_SYNC', players: roomPlayers });
+            } else if (data.type === 'STATE_SYNC' && data.players) {
+                roomPlayers = { ...data.players, [playerId]: getPlayerTelemetry() };
+                refreshListsAfterNetwork();
+            } else if (data.type === 'NEW_EVENT' && data.event) {
+                appendEventUI(data.event);
+            } else if (data.type === 'CLIENT_EVENT' && data.event) {
+                appendEventUI(data.event);
+                if (isHost) broadcastToPeers({ type: 'NEW_EVENT', event: data.event });
+            } else if (data.type === 'STEAL_20') {
+                if (data.targetId === playerId && !isAdminMode) {
+                    const loss = Math.floor(gameState.bananas * 0.20);
+                    gameState.bananas = Math.max(0, gameState.bananas - loss);
+                    playTone(150, 'sawtooth', 0.3, 0.2);
+                    showToast(`🎭 ¡${data.thiefName} usó Caratoña y te robó ${formatNumber(loss)} 🍌!`);
+                    renderUI();
+                    syncMyState();
+                }
+                if (isHost) broadcastToPeers(data);
+            } else if (data.type === 'ADMIN_TRIGGER_EVENT') {
+                if ((data.targetId === 'ALL' || data.targetId === playerId) && !isAdminMode) {
+                    activateSpecialEvent(data.eventType);
+                }
+                if (isHost) broadcastToPeers(data);
+            } else if (data.type === 'ADMIN_PATCH_PLAYER') {
+                if (data.targetId === playerId && !isAdminMode && data.patch) {
+                    applyAdminPatchLocally(data.patch);
+                }
+                if (isHost) broadcastToPeers(data);
+            }
+        }
+
+        function refreshListsAfterNetwork() {
+            if (isAdminMode) { renderAdminPlayersList(); renderAdminPOV(); }
+            else { renderPlayersList(); renderShop(); }
+        }
+
+        function syncMyState() {
+            if (!roomCode) return;
+            const telemetry = getPlayerTelemetry();
+            roomPlayers[playerId] = telemetry;
+
+            if (isAdminMode) { renderAdminPlayersList(); renderAdminPOV(); }
+            else { renderPlayersList(); }
+
+            const msg = { type: 'PLAYER_UPDATE', player: telemetry };
+            writeRoomStorage(msg);
+            if (bcChannel) { try { bcChannel.postMessage(msg); } catch (e) {} }
+            if (isHost) broadcastToPeers({ type: 'STATE_SYNC', players: roomPlayers });
+            else broadcastToPeers(msg);
+        }
+
+        function pushRoomEvent(text, colorClass = '') {
+            const ev = {
+                id: Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                text,
+                colorClass,
+                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+            };
+            appendEventUI(ev);
+            const msg = { type: 'NEW_EVENT', event: ev };
+            writeRoomStorage(msg);
+            if (bcChannel) { try { bcChannel.postMessage(msg); } catch (e) {} }
+            if (isHost) broadcastToPeers(msg);
+            else if (hostConn && hostConn.open) { try { hostConn.send({ type: 'CLIENT_EVENT', event: ev }); } catch (e) {} }
+        }
+
+        function initRoomSessionNetwork(code, hosting) {
+            cleanupP2P();
+            roomCode = code.toUpperCase();
+            isHost = hosting;
+            roomPlayers = { [playerId]: getPlayerTelemetry() };
+
+            // Carga cualquier estado previo guardado en la sala local
+            try {
+                const existingRaw = localStorage.getItem('banana_room_msg_' + roomCode);
+                if (existingRaw) {
+                    const existing = JSON.parse(existingRaw);
+                    if (existing && existing.type === 'PLAYER_UPDATE' && existing.player && existing.player.id !== playerId) {
+                        roomPlayers[existing.player.id] = existing.player;
+                        if (gameMode === 'SHARED_DUO' && !isAdminMode && !existing.player.isAdmin) {
+                            applySharedDuoState(existing.player);
+                        }
+                    }
+                }
+            } catch (e) {}
+
+            refreshListsAfterNetwork();
+
+            try {
+                if (typeof BroadcastChannel !== 'undefined') {
+                    bcChannel = new BroadcastChannel('banana_room_bc_' + roomCode);
+                    bcChannel.onmessage = (e) => handleIncomingCommand(e.data);
+                }
+            } catch (e) {}
+
+            syncMyState();
+
+            const isRestricted = window.location.protocol === 'about:' || window.location.href.includes('usercontent.goog');
+            if (typeof Peer === 'undefined' || isRestricted) {
+                updateNetBadge('Sala Activa (Local + Wi-Fi)', 'connected');
+                return;
+            }
+
+            const peerRoomId = 'bananap2p-' + roomCode;
+            try {
+                if (isHost) {
+                    updateNetBadge(`Anfitrión • Sala ${roomCode}`, 'connected');
+                    peer = new Peer(peerRoomId, P2P_CONFIG);
+                    peer.on('connection', (conn) => {
+                        clientConns.push(conn);
+                        conn.on('open', () => {
+                            updateNetBadge(`P2P Conectado (${clientConns.length + 1})`, 'connected');
+                            conn.send({ type: 'STATE_SYNC', players: roomPlayers });
+                        });
+                        conn.on('data', (data) => handleIncomingCommand(data));
+                    });
+                    peer.on('error', () => { updateNetBadge('Sala Activa', 'connected'); });
+                } else {
+                    updateNetBadge(`Sala ${roomCode} • Enlazando P2P...`, 'connected');
+                    peer = new Peer(P2P_CONFIG);
+                    peer.on('open', () => {
+                        hostConn = peer.connect(peerRoomId, { reliable: true });
+                        hostConn.on('open', () => {
+                            updateNetBadge('P2P Conectado', 'connected');
+                            syncMyState();
+                        });
+                        hostConn.on('data', (data) => handleIncomingCommand(data));
+                    });
+                    peer.on('error', () => { updateNetBadge('Sala Activa', 'connected'); });
+                }
+            } catch (e) {
+                updateNetBadge('Sala Activa', 'connected');
+            }
+        }
+
+        window.reconnectP2P = function() {
+            if (!roomCode) return;
+            showToast('🔄 Reconectando sala...');
+            initRoomSessionNetwork(roomCode, isHost);
+        };
+
+        // =====================================================================
+        // FUNCIONES DE ADMIN
+        // =====================================================================
+        function applyAdminPatchLocally(patch) {
+            if (typeof patch.bananas === 'number') gameState.bananas = Math.max(0, patch.bananas);
+            if (typeof patch.strawberries === 'number') gameState.strawberries = Math.max(0, patch.strawberries);
+            if (typeof patch.level === 'number') gameState.level = Math.max(1, Math.min(7, patch.level));
+            if (typeof patch.nightsCompleted === 'number') gameState.nightsCompleted = Math.max(0, patch.nightsCompleted);
+            if (patch.phase === 'DAY' || patch.phase === 'NIGHT') {
+                gameState.phase = patch.phase;
+                if (patch.phase === 'NIGHT') { gameState.nightTimeLeft = 60; gameState.nightClicks = 0; }
+            }
+            if (patch.upgrades) gameState.upgrades = { ...gameState.upgrades, ...patch.upgrades };
+            if (patch.resetAll) gameState = createInitialState();
+            applyBodyTheme();
+            renderShop();
+            renderBerryUpgrades();
+            renderUI();
+            syncMyState();
+        }
+
+        window.selectAdminTarget = function(targetId) {
+            selectedAdminTargetId = targetId;
+            const target = roomPlayers[targetId];
+            if (target) {
+                document.getElementById('edit-bananas-input').value = Math.floor(target.bananas || 0);
+                document.getElementById('edit-strawberries-input').value = Math.floor(target.strawberries || 0);
+                document.getElementById('edit-level-input').value = target.level || 1;
+            }
+            renderAdminPlayersList();
+            renderAdminPOV();
+            renderAdminUpgradesEditor();
+        };
+
+        function sendAdminPatchToTarget(patch) {
+            if (!selectedAdminTargetId || !roomPlayers[selectedAdminTargetId]) {
+                showToast('⚠️ Selecciona un jugador');
+                return;
+            }
+            const target = roomPlayers[selectedAdminTargetId];
+            if (typeof patch.bananas === 'number') target.bananas = patch.bananas;
+            if (typeof patch.strawberries === 'number') target.strawberries = patch.strawberries;
+            if (typeof patch.level === 'number') target.level = patch.level;
+            if (patch.phase) target.phase = patch.phase;
+            if (patch.upgrades) target.upgrades = { ...(target.upgrades || {}), ...patch.upgrades };
+            if (patch.resetAll) { target.bananas = 0; target.strawberries = 0; target.level = 1; target.phase = 'DAY'; target.upgrades = {}; }
+
+            if (target.id === playerId) applyAdminPatchLocally(patch);
+            else sendNetworkCommand({ type: 'ADMIN_PATCH_PLAYER', targetId: target.id, patch });
+
+            renderAdminPlayersList();
+            renderAdminPOV();
+            renderAdminUpgradesEditor();
+        }
+
+        window.adminApplyField = function(field) {
+            if (field === 'bananas') sendAdminPatchToTarget({ bananas: Math.max(0, Number(document.getElementById('edit-bananas-input').value) || 0) });
+            else if (field === 'strawberries') sendAdminPatchToTarget({ strawberries: Math.max(0, Number(document.getElementById('edit-strawberries-input').value) || 0) });
+            else if (field === 'level') sendAdminPatchToTarget({ level: Math.max(1, Math.min(7, Number(document.getElementById('edit-level-input').value) || 1)) });
+        };
+
+        window.adminSetPhase = function(phase) { sendAdminPatchToTarget({ phase }); };
+
+        window.adminQuickAction = function(action) {
+            if (!selectedAdminTargetId || !roomPlayers[selectedAdminTargetId]) return;
+            const target = roomPlayers[selectedAdminTargetId];
+            if (action === 'ADD_1M') sendAdminPatchToTarget({ bananas: (target.bananas || 0) + 1000000 });
+            else if (action === 'MAX_ALL') {
+                const maxed = {};
+                UPGRADES.forEach(u => { if (u.id !== 'oneTrillionBananas') maxed[u.id] = Math.min(u.max, 10); });
+                sendAdminPatchToTarget({ upgrades: maxed });
+            } else if (action === 'RESET') sendAdminPatchToTarget({ resetAll: true });
+        };
+
+        window.adminModifyUpgrade = function(upgId, delta) {
+            if (!selectedAdminTargetId || !roomPlayers[selectedAdminTargetId]) return;
+            const target = roomPlayers[selectedAdminTargetId];
+            const upg = UPGRADES.find(u => u.id === upgId);
+            if (!upg) return;
+            const curr = (target.upgrades && target.upgrades[upgId]) ? target.upgrades[upgId] : 0;
+            sendAdminPatchToTarget({ upgrades: { [upgId]: Math.max(0, Math.min(upg.max, curr + delta)) } });
+        };
+
+        window.adminTriggerEvent = function(eventType) {
+            const sendToAll = document.getElementById('admin-event-all').checked;
+            const targetId = sendToAll ? 'ALL' : selectedAdminTargetId;
+            if (!targetId) return;
+            sendNetworkCommand({ type: 'ADMIN_TRIGGER_EVENT', targetId, eventType });
+            pushRoomEvent(`⚡ ADMIN lanzó evento ${eventType}.`, 'text-emerald-400 font-bold');
+        };
+
+        function renderAdminPlayersList() {
+            const listEl = document.getElementById('admin-players-list');
+            const countEl = document.getElementById('admin-players-count');
+            if (!listEl) return;
+            const players = Object.values(roomPlayers);
+            if (countEl) countEl.textContent = players.length;
+            if (!selectedAdminTargetId || !roomPlayers[selectedAdminTargetId]) {
+                const nonAdmin = players.find(p => !p.isAdmin);
+                selectedAdminTargetId = nonAdmin ? nonAdmin.id : (players[0] ? players[0].id : null);
+            }
+            listEl.innerHTML = players.map(p => `
+                <button type="button" onclick="window.selectAdminTarget('${p.id}')"
+                    class="w-full text-left p-2.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${
+                        p.id === selectedAdminTargetId ? 'bg-cyan-950/90 border-cyan-400 text-white' : 'bg-slate-800/70 border-slate-700 text-slate-300'
+                    }">
+                    <div class="min-w-0">
+                        <div class="font-bold text-xs truncate">${p.isAdmin ? '🛡️ ' : '🎮 '}${p.name}</div>
+                        <div class="text-[10px] text-slate-400">Nv.${p.level} • ${p.phase === 'NIGHT' ? '🌙 Noche' : '☀️ Día'}</div>
+                    </div>
+                    <div class="font-mono-code font-bold text-xs text-amber-400 shrink-0">${formatNumber(p.bananas)} 🍌</div>
+                </button>
+            `).join('');
+        }
+
+        function renderAdminPOV() {
+            const p = selectedAdminTargetId ? roomPlayers[selectedAdminTargetId] : null;
+            if (!p) return;
+            document.getElementById('pov-player-title').textContent = `POV en vivo: ${p.name}`;
+            document.getElementById('pov-status-pill').textContent = `${p.status} • Nv.${p.level}`;
+            document.getElementById('admin-edit-target-label').innerHTML = `Editando a: <b class="text-yellow-400">${p.name}</b>`;
+            document.getElementById('pov-bananas-big').textContent = formatNumber(p.bananas);
+            document.getElementById('pov-bpc').textContent = 'BPC: ' + formatNumber(p.bpc || 1);
+            document.getElementById('pov-bps').textContent = 'BPS: ' + formatNumber(p.bps || 0);
+            document.getElementById('pov-strawberries').textContent = '🍓 ' + formatNumber(p.strawberries || 0);
+            document.getElementById('pov-level-badge').textContent = `${p.phase === 'NIGHT' ? '🌙' : '☀️'} Nivel ${p.level}/7`;
+            const cursorEl = document.getElementById('pov-remote-cursor');
+            if (cursorEl && p.cursor) {
+                cursorEl.style.left = Math.max(2, Math.min(92, p.cursor.x)) + '%';
+                cursorEl.style.top = Math.max(5, Math.min(90, p.cursor.y)) + '%';
+                document.getElementById('pov-cursor-label').textContent = p.name;
+            }
+            const owned = UPGRADES.filter(u => p.upgrades && p.upgrades[u.id] > 0);
+            document.getElementById('pov-upgrades-badges').innerHTML = owned.length
+                ? owned.map(u => `<span class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-200">${u.icon} ${u.name} <b>Nv.${p.upgrades[u.id]}</b></span>`).join('')
+                : '<span class="text-slate-500">Sin mejoras compradas.</span>';
+        }
+
+        function renderAdminUpgradesEditor() {
+            const container = document.getElementById('admin-upgrades-editor');
+            const p = selectedAdminTargetId ? roomPlayers[selectedAdminTargetId] : null;
+            if (!container || !p) return;
+            container.innerHTML = UPGRADES.map(u => {
+                const lvl = (p.upgrades && p.upgrades[u.id]) ? p.upgrades[u.id] : 0;
+                return `
+                    <div class="flex items-center justify-between bg-slate-800/80 border border-slate-700/80 px-2.5 py-1.5 rounded-xl text-xs">
+                        <div class="truncate pr-2"><span>${u.icon}</span> <span class="font-semibold">${u.name}</span></div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="window.adminModifyUpgrade('${u.id}', -1)" class="w-6 h-6 rounded bg-red-500/20 text-red-300 font-bold cursor-pointer">-</button>
+                            <span class="font-mono-code font-bold w-7 text-center text-yellow-400">${lvl}</span>
+                            <button type="button" onclick="window.adminModifyUpgrade('${u.id}', 1)" class="w-6 h-6 rounded bg-emerald-500/20 text-emerald-300 font-bold cursor-pointer">+</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // =====================================================================
+        // ENTRADA Y SALIDA DE SALA (SIEMPRE FUNCIONAL)
+        // =====================================================================
+        function enterRoomSession(code, hosting) {
+            const nameInput = document.getElementById('input-player-name');
+            const rawName = (nameInput && nameInput.value.trim()) ? nameInput.value.trim() : ('Banana_' + Math.floor(100 + Math.random() * 900));
+            playerName = rawName;
+            isAdminMode = (rawName.toLowerCase() === 'admin');
+
+            const cleanCode = code.toUpperCase();
+            gameState = createInitialState();
+            if (isAdminMode) gameState.status = '🛡️ Admin';
+
+            seenEvents.clear();
+            document.getElementById('events-log').innerHTML = '';
+            document.getElementById('admin-events-log').innerHTML = '';
+            document.getElementById('lobby-screen').classList.add('hidden');
+
+            const duoBadge = document.getElementById('duo-badge');
+            if (duoBadge) {
+                if (gameMode === 'SHARED_DUO' && !isAdminMode) {
+                    duoBadge.classList.remove('hidden');
+                    duoBadge.textContent = `🤝 Dúo Compartido (Jugador ${duoSlot})`;
+                } else {
+                    duoBadge.classList.add('hidden');
+                }
+            }
+
+            applyBodyTheme();
+            if (isAdminMode) {
+                document.getElementById('game-screen').classList.add('hidden');
+                document.getElementById('admin-screen').classList.remove('hidden');
+                document.getElementById('admin-room-code').textContent = cleanCode;
+            } else {
+                document.getElementById('admin-screen').classList.add('hidden');
+                document.getElementById('game-screen').classList.remove('hidden');
+                document.getElementById('display-room-code').textContent = cleanCode;
+            }
+
+            initRoomSessionNetwork(cleanCode, hosting);
+
+            if (isAdminMode) {
+                renderAdminPlayersList();
+                renderAdminPOV();
+                renderAdminUpgradesEditor();
+            } else {
+                renderShop();
+                renderBerryUpgrades();
+                renderUI();
+            }
+
+            pushRoomEvent(
+                isAdminMode
+                    ? `🛡️ Admin (${playerName}) entró en la sala ${cleanCode}.`
+                    : `✨ ${playerName} ${hosting ? 'creó' : 'entró a'} la sala ${cleanCode}${gameMode === 'SHARED_DUO' ? ` (Dúo J${duoSlot})` : ''}.`,
+                'text-amber-500 font-bold'
+            );
+            playTone(520, 'triangle', 0.15, 0.15);
+        }
+
+        window.handleCreateRoom = function() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 5; i++) code += chars[Math.floor(Math.random() * chars.length)];
+            enterRoomSession(code, true);
+        };
+
+        window.handleJoinRoom = function() {
+            const codeInput = document.getElementById('input-room-code');
+            let code = codeInput ? codeInput.value.trim().toUpperCase() : '';
+            if (!code) {
+                code = 'SALA1';
+                if (codeInput) codeInput.value = code;
+            }
+            enterRoomSession(code, false);
+        };
+
+        window.copyRoomCode = function() {
+            if (!roomCode) return;
+            try {
+                const tmp = document.createElement('textarea');
+                tmp.value = roomCode;
+                document.body.appendChild(tmp);
+                tmp.select();
+                document.execCommand('copy');
+                document.body.removeChild(tmp);
+                showToast(`📋 Código ${roomCode} copiado`);
+            } catch (e) {
+                showToast(`Código: ${roomCode}`);
+            }
+        };
+
+        window.leaveRoom = function() {
+            cleanupP2P();
+            roomCode = '';
+            isAdminMode = false;
+            document.body.className = 'theme-day';
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('admin-screen').classList.add('hidden');
+            document.getElementById('lobby-screen').classList.remove('hidden');
+        };
+
+        // =====================================================================
+        // RENDERIZADO DE UI
+        // =====================================================================
+        function renderShop() {
+            const container = document.getElementById('upgrades-list');
+            if (!container) return;
+
+            container.innerHTML = UPGRADES.map(upg => {
+                const locked = isUpgradeLockedForMe(upg.id);
+                const lvl = getUpgradeLevel(upg.id);
+                const maxed = lvl >= upg.max;
+                const cost = getUpgradeCost(upg, lvl);
+                const canAfford = !locked && !maxed && gameState.bananas >= cost;
+
+                if (locked) {
+                    return `
+                        <div class="w-full text-left p-2.5 rounded-2xl border-2 border-purple-400/40 bg-purple-950/15 opacity-60 flex items-center justify-between gap-2 select-none">
+                            <div class="flex items-start gap-2 min-w-0">
+                                <span class="text-xl shrink-0 mt-0.5">🔒</span>
+                                <div class="min-w-0">
+                                    <div class="font-game font-bold text-xs sm:text-sm truncate">${upg.name} <span class="text-[10px] text-purple-400">(Exclusiva del otro jugador)</span></div>
+                                    <div class="text-[11px] opacity-75 leading-tight">Bloqueada para ti en Dúo Compartido.</div>
+                                </div>
+                            </div>
+                            <span class="shrink-0 px-2.5 py-1 rounded-xl font-game font-bold text-xs bg-purple-500/30">🔒</span>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <button type="button" onclick="window.buyUpgrade('${upg.id}')"
+                        class="w-full text-left p-2.5 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                            maxed ? 'bg-emerald-500/15 border-emerald-500/40 opacity-75' :
+                            canAfford ? 'bg-amber-400/20 border-amber-400 hover:bg-amber-400/30 active:scale-[0.99]' :
+                            'bg-slate-500/10 border-slate-400/30 opacity-70'
+                        }">
+                        <div class="flex items-start gap-2 min-w-0">
+                            <span class="text-xl shrink-0 mt-0.5">${upg.icon}</span>
+                            <div class="min-w-0">
+                                <div class="font-game font-bold text-xs sm:text-sm truncate">${upg.name} <span class="text-[11px] opacity-75">(Nv.${lvl}/${upg.max === 999 ? '∞' : upg.max})</span></div>
+                                <div class="text-[11px] opacity-80 leading-tight">${upg.desc}</div>
+                            </div>
+                        </div>
+                        <div class="shrink-0 text-right">
+                            <span class="inline-block px-2.5 py-1 rounded-xl font-game font-bold text-xs ${
+                                maxed ? 'bg-emerald-500 text-white' :
+                                canAfford ? 'bg-amber-500 text-slate-950 shadow-sm' : 'bg-slate-600/30'
+                            }">
+                                ${maxed ? 'MÁX' : formatNumber(cost) + ' 🍌'}
+                            </span>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderBerryUpgrades() {
+            const container = document.getElementById('strawberry-upgrades-list');
+            if (!container) return;
+            container.innerHTML = STRAWBERRY_UPGRADES.map(upg => {
+                const lvl = getBerryUpgradeLevel(upg.id);
+                const maxed = lvl >= upg.max;
+                const cost = Math.floor(upg.baseCost * Math.pow(upg.mult, lvl));
+                const canAfford = !maxed && gameState.strawberries >= cost;
+                return `
+                    <button type="button" onclick="window.buyBerryUpgrade('${upg.id}')"
+                        class="text-left p-2 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-1.5 ${
+                            canAfford ? 'bg-rose-500/20 border-rose-400 hover:bg-rose-500/30' : 'bg-slate-500/10 border-slate-400/30 opacity-75'
+                        }">
+                        <div class="min-w-0">
+                            <div class="font-game font-bold text-xs truncate">${upg.icon} ${upg.name} (${lvl})</div>
+                            <div class="text-[10px] opacity-80 truncate">${upg.desc}</div>
+                        </div>
+                        <span class="shrink-0 px-2 py-0.5 rounded-lg font-game font-bold text-[11px] ${canAfford ? 'bg-rose-500 text-white' : 'bg-slate-500/30'}">
+                            ${maxed ? 'MÁX' : formatNumber(cost) + ' 🍓'}
+                        </span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderPlayersList() {
+            const listEl = document.getElementById('players-list');
+            const countEl = document.getElementById('players-count');
+            if (!listEl) return;
+            const players = Object.values(roomPlayers).sort((a, b) => b.bananas - a.bananas);
+            if (countEl) countEl.textContent = players.length;
+            listEl.innerHTML = players.map((p, idx) => `
+                <div class="flex items-center justify-between p-2 rounded-xl ${p.id === playerId ? 'bg-amber-400/25 border border-amber-400' : 'bg-slate-500/10'} text-xs">
+                    <div class="min-w-0">
+                        <div class="font-bold truncate">${p.isAdmin ? '🛡️ ' : (idx === 0 ? '👑 ' : '')}${p.name} ${p.id === playerId ? '(Tú)' : ''}</div>
+                        <div class="text-[10px] opacity-75">${p.gameMode === 'SHARED_DUO' ? `Dúo J${p.duoSlot}` : `Nv.${p.level}`} • ${p.phase === 'NIGHT' ? '🌙 Noche' : '☀️ Día'}</div>
+                    </div>
+                    <div class="font-game font-bold text-amber-500 shrink-0">${p.isAdmin ? 'ADMIN' : formatNumber(p.bananas) + ' 🍌'}</div>
+                </div>
+            `).join('');
+        }
+
+        const seenEvents = new Set();
+        function appendEventUI(ev) {
+            if (!ev || seenEvents.has(ev.id)) return;
+            seenEvents.add(ev.id);
+            ['events-log', 'admin-events-log'].forEach(logId => {
+                const logEl = document.getElementById(logId);
+                if (!logEl) return;
+                const row = document.createElement('div');
+                row.className = `p-1.5 rounded-lg bg-slate-500/10 ${ev.colorClass || ''}`;
+                row.innerHTML = `<span class="opacity-60">[${ev.time}]</span> ${ev.text}`;
+                logEl.prepend(row);
+                while (logEl.children.length > 35) logEl.removeChild(logEl.lastChild);
+            });
+        }
+
+        function renderUI() {
+            if (isAdminMode) return;
+            const lvlCfg = LEVELS[Math.min(gameState.level - 1, LEVELS.length - 1)];
+            const isNight = gameState.phase === 'NIGHT';
+            const darkSurface = isNight || gameState.activeEvent !== 'NONE';
+
+            ['top-bar', 'players-panel', 'events-panel', 'center-arena', 'shop-panel'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                if (darkSurface) {
+                    el.classList.remove('bg-white/90', 'border-yellow-400', 'text-slate-800');
+                    el.classList.add('bg-slate-900/90', 'border-indigo-500', 'text-slate-100');
+                } else {
+                    el.classList.remove('bg-slate-900/90', 'border-indigo-500', 'text-slate-100');
+                    el.classList.add('bg-white/90', 'border-yellow-400', 'text-slate-800');
+                }
+            });
+
+            const eventBanner = document.getElementById('active-event-banner');
+            if (gameState.activeEvent !== 'NONE') {
+                eventBanner.classList.remove('hidden');
+                document.getElementById('event-banner-timer').textContent = Math.ceil(gameState.eventTimeLeft) + 's';
+                if (gameState.activeEvent === 'HACKER') {
+                    eventBanner.className = 'rounded-2xl p-3 border-2 border-emerald-400 bg-emerald-950/95 text-emerald-300 shadow-lg flex items-center justify-between gap-3 font-game';
+                    document.getElementById('event-banner-icon').textContent = '👾';
+                    document.getElementById('event-banner-title').textContent = 'EVENTO HACKER ACTIVO';
+                    document.getElementById('event-banner-desc').textContent = 'Tu banana produce un -5% de bananas.';
+                } else if (gameState.activeEvent === 'FIRE') {
+                    eventBanner.className = 'rounded-2xl p-3 border-2 border-orange-500 bg-red-950/95 text-orange-200 shadow-lg flex items-center justify-between gap-3 font-game';
+                    document.getElementById('event-banner-icon').textContent = '🔥';
+                    document.getElementById('event-banner-title').textContent = 'EVENTO FUEGO ACTIVO';
+                    document.getElementById('event-banner-desc').textContent = '1% de explotar al clicar (15s espera).';
+                } else if (gameState.activeEvent === 'ICE') {
+                    eventBanner.className = 'rounded-2xl p-3 border-2 border-sky-300 bg-sky-950/95 text-sky-100 shadow-lg flex items-center justify-between gap-3 font-game';
+                    document.getElementById('event-banner-icon').textContent = '❄️';
+                    document.getElementById('event-banner-title').textContent = 'EVENTO HIELO ACTIVO';
+                    document.getElementById('event-banner-desc').textContent = 'Banana congelada 30s (automáticos siguen).';
+                }
+            } else {
+                eventBanner.classList.add('hidden');
+            }
+
+            const explodedOverlay = document.getElementById('banana-exploded-overlay');
+            const bananaBtn = document.getElementById('banana-btn');
+            const iceLayer = document.getElementById('banana-ice-layer');
+
+            if (gameState.explodedCooldown > 0) {
+                explodedOverlay.classList.remove('hidden');
+                bananaBtn.classList.add('hidden');
+                document.getElementById('explosion-cooldown-text').textContent = Math.ceil(gameState.explodedCooldown) + 's';
+            } else {
+                explodedOverlay.classList.add('hidden');
+                bananaBtn.classList.remove('hidden');
+            }
+
+            if (gameState.activeEvent === 'ICE') {
+                iceLayer.classList.remove('hidden');
+                document.getElementById('ice-cooldown-text').textContent = Math.ceil(gameState.eventTimeLeft) + 's';
+            } else {
+                iceLayer.classList.add('hidden');
+            }
+
+            document.getElementById('banana-count').textContent = formatNumber(gameState.bananas);
+            document.getElementById('stat-bpc').textContent = formatNumber(getBananasPerClick());
+            document.getElementById('stat-bps').textContent = formatNumber(getBananasPerSecond());
+            const currentNerfPct = Math.max(0, 55 - ((gameState.nightsCompleted || 0) * 6));
+            const subShop = document.getElementById('shop-subtitle');
+            if (subShop) subShop.textContent = `Nerfeo -${currentNerfPct}% • Meta 1B`;
+            document.getElementById('stat-mult').textContent = 'x' + getGlobalMultiplier().toFixed(2);
+
+            const phaseIcon = document.getElementById('phase-icon');
+            const phaseText = document.getElementById('phase-text');
+            const phaseBadge = document.getElementById('phase-badge');
+            const btnNight = document.getElementById('btn-force-night');
+            const nightBox = document.getElementById('night-warning-box');
+            const dayMonsterBox = document.getElementById('day-monster-box');
+
+            document.getElementById('level-name-label').textContent = `Nivel ${gameState.level}: ${lvlCfg.name}`;
+
+            const trillionPct = Math.min(100, (gameState.bananas / GOAL_ONE_TRILLION) * 100);
+            if (gameState.phase === 'VICTORY') {
+                phaseIcon.textContent = '👑';
+                phaseText.textContent = '¡1 BILLÓN COMPLETADO!';
+                phaseBadge.className = 'px-3 py-1.5 rounded-xl font-game font-bold text-xs sm:text-sm bg-amber-300 text-amber-950 flex items-center gap-1.5';
+                document.getElementById('level-goal-label').textContent = '¡Meta de 1 Billón alcanzada!';
+                document.getElementById('level-progress-bar').style.width = '100%';
+                btnNight.classList.add('hidden');
+                nightBox.classList.add('hidden');
+            } else if (isNight) {
+                phaseIcon.textContent = '🌙';
+                phaseText.textContent = `NOCHE ${gameState.level}/7`;
+                phaseBadge.className = 'px-3 py-1.5 rounded-xl font-game font-bold text-xs sm:text-sm bg-red-600 text-white flex items-center gap-1.5 animate-pulse';
+                const pct = Math.max(0, (gameState.nightTimeLeft / lvlCfg.nightDuration) * 100);
+                document.getElementById('level-goal-label').textContent = `Noche: ${Math.ceil(gameState.nightTimeLeft)}s • Billón: ${trillionPct.toFixed(4)}%`;
+                document.getElementById('level-progress-bar').style.width = pct + '%';
+                btnNight.classList.add('hidden');
+                nightBox.classList.remove('hidden');
+                dayMonsterBox.classList.add('hidden');
+                document.getElementById('night-timer-text').textContent = Math.ceil(gameState.nightTimeLeft) + 's';
+                document.getElementById('night-timer-bar').style.width = pct + '%';
+                document.getElementById('night-risk-text').textContent = getDeathChancePerClick().toFixed(1) + '%';
+                const isCalm = getUpgradeLevel('impulseReduction') >= 5;
+                bananaBtn.className = `relative focus:outline-none cursor-pointer p-4 rounded-full select-none ${gameState.activeEvent === 'ICE' ? 'banana-frozen' : (isCalm ? 'banana-night-calm' : 'banana-night-wild')}`;
+            } else {
+                phaseIcon.textContent = '☀️';
+                phaseText.textContent = `DÍA • NIVEL ${gameState.level}/7`;
+                phaseBadge.className = 'px-3 py-1.5 rounded-xl font-game font-bold text-xs sm:text-sm bg-yellow-300 text-amber-950 flex items-center gap-1.5';
+                const pct = Math.min(100, (gameState.bananas / lvlCfg.goal) * 100);
+                document.getElementById('level-goal-label').textContent = `Meta Nv.${gameState.level}: ${formatNumber(lvlCfg.goal)} 🍌 • Billón: ${trillionPct.toFixed(4)}%`;
+                document.getElementById('level-progress-bar').style.width = pct + '%';
+                if (gameState.bananas >= lvlCfg.goal) btnNight.classList.remove('hidden');
+                else btnNight.classList.add('hidden');
+                nightBox.classList.add('hidden');
+                if (getUpgradeLevel('bananaMonster') > 0) {
+                    dayMonsterBox.classList.remove('hidden');
+                    document.getElementById('day-risk-text').textContent = getDeathChancePerClick().toFixed(1) + '%';
+                } else {
+                    dayMonsterBox.classList.add('hidden');
+                }
+                bananaBtn.className = `relative focus:outline-none cursor-pointer p-4 rounded-full select-none ${gameState.activeEvent === 'ICE' ? 'banana-frozen' : 'banana-day'}`;
+            }
+
+            const path = document.getElementById('banana-path');
+            if (path) {
+                if (gameState.celestialCreated > 0) path.setAttribute('fill', 'url(#skinCelestial)');
+                else if (getUpgradeLevel('diamondBanana') > 0) path.setAttribute('fill', 'url(#skinDiamond)');
+                else if (getUpgradeLevel('goldenBanana') > 0) path.setAttribute('fill', 'url(#skinGold)');
+                else if (getUpgradeLevel('silverBanana') > 0) path.setAttribute('fill', 'url(#skinSilver)');
+                else path.setAttribute('fill', 'url(#skinClassic)');
+            }
+
+            const frenzyBox = document.getElementById('frenzy-box');
+            if (getUpgradeLevel('bananaBar') > 0) {
+                frenzyBox.classList.remove('hidden');
+                document.getElementById('frenzy-pct').textContent = gameState.frenzyActive ? '¡ACTIVO x4!' : `${Math.floor(gameState.frenzyCharge)}%`;
+                document.getElementById('frenzy-bar').style.width = `${gameState.frenzyCharge}%`;
+            } else {
+                frenzyBox.classList.add('hidden');
+            }
+
+            const sevenHint = document.getElementById('seven-chance-hint');
+            if (getUpgradeLevel('sevenBanana') > 0) {
+                sevenHint.classList.remove('hidden');
+                document.getElementById('seven-pct-text').textContent = getSevenWinChance().toFixed(1) + '%';
+            } else {
+                sevenHint.classList.add('hidden');
+            }
+
+            const berryBadge = document.getElementById('strawberry-badge');
+            const berryPanel = document.getElementById('strawberry-panel');
+            if (getUpgradeLevel('supremeGambler') > 0 || gameState.strawberries > 0) {
+                berryBadge.classList.remove('hidden');
+                berryPanel.classList.remove('hidden');
+                document.getElementById('strawberry-count').textContent = formatNumber(gameState.strawberries);
+                document.getElementById('clicks-to-berry').textContent = 5 - (gameState.totalClicks % 5);
+                document.getElementById('berry-value-text').textContent = formatNumber(getStrawberryBananaValue());
+            } else {
+                berryBadge.classList.add('hidden');
+                berryPanel.classList.add('hidden');
+            }
+
+            const portalPanel = document.getElementById('portal-panel');
+            if (getUpgradeLevel('bananaPortal') > 0) {
+                portalPanel.classList.remove('hidden');
+                document.getElementById('celestial-count').textContent = gameState.celestialCreated;
+                document.getElementById('elem-toxic').textContent = gameState.elements.toxic;
+                document.getElementById('elem-water').textContent = gameState.elements.water;
+                document.getElementById('elem-fire').textContent = gameState.elements.fire;
+                document.getElementById('elem-lightning').textContent = gameState.elements.lightning;
+            } else {
+                portalPanel.classList.add('hidden');
+            }
+        }
+
+        let tickCounter = 0;
+        setInterval(() => {
+            if (!roomCode) return;
+            tickCounter++;
+
+            if (!isAdminMode && gameState.phase !== 'VICTORY') {
+                const bps = getBananasPerSecond();
+                if (bps > 0) {
+                    gameState.bananas += bps / 10;
+                    checkOneTrillionGoal();
+                }
+
+                if (gameState.frenzyActive) {
+                    gameState.frenzyTimer -= 0.1;
+                    gameState.frenzyCharge = Math.max(0, (gameState.frenzyTimer / 8) * 100);
+                    if (gameState.frenzyTimer <= 0) {
+                        gameState.frenzyActive = false;
+                        gameState.frenzyCharge = 0;
+                    }
+                }
+
+                if (gameState.activeEvent !== 'NONE') {
+                    gameState.eventTimeLeft -= 0.1;
+                    if (gameState.eventTimeLeft <= 0) {
+                        gameState.activeEvent = 'NONE';
+                        gameState.eventTimeLeft = 0;
+                        gameState.explodedCooldown = 0;
+                        applyBodyTheme();
+                        showToast('✅ El evento especial ha terminado.');
+                    }
+                }
+
+                if (gameState.explodedCooldown > 0) {
+                    gameState.explodedCooldown = Math.max(0, gameState.explodedCooldown - 0.1);
+                }
+
+                if (gameState.phase === 'NIGHT') {
+                    gameState.nightTimeLeft -= 0.1;
+                    if (gameState.nightTimeLeft <= 0) completeNightPhase();
+                }
+
+                const rainLvl = getUpgradeLevel('bananaRain');
+                if (rainLvl > 0 && tickCounter % 20 === 0) {
+                    if (Math.random() < Math.min(0.85, 0.18 * rainLvl)) spawnFallingBanana();
+                }
+
+                // Bananas rodantes periódicas en pantalla
+                if (tickCounter % 85 === 0 && Math.random() < 0.75) {
+                    spawnRollingBanana();
+                }
+
+                renderUI();
+            }
+
+            if (tickCounter % 3 === 0) syncMyState();
+            if (!isAdminMode && tickCounter % 10 === 0) {
+                renderShop();
+                if (getUpgradeLevel('supremeGambler') > 0) renderBerryUpgrades();
+            }
+        }, 100);
+    </script>
+</body>
+</html>

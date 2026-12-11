@@ -1,0 +1,2505 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FrutiClicker P2P - Edición Cósmica Multijugador</title>
+    <!-- Tailwind CSS para diseño responsivo y moderno -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- PeerJS para conexiones WebRTC P2P reales sin backend -->
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <!-- Fuente Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Fredoka', sans-serif;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+
+        /* Animación de rebote suave al hacer clic en frutas */
+        .fruit-btn {
+            transition: transform 0.08s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+        }
+        .fruit-btn:active {
+            transform: scale(0.88) rotate(-4deg);
+        }
+
+        /* Animación de números flotantes al hacer clic */
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-85px) scale(1.3); }
+        }
+        .floating-text {
+            position: fixed;
+            pointer-events: none;
+            font-weight: 700;
+            z-index: 9999;
+            animation: floatUp 0.9s ease-out forwards;
+            text-shadow: 0 2px 6px rgba(0,0,0,0.25);
+        }
+
+        /* Fruta Dorada flotante aleatoria */
+        @keyframes goldenDrift {
+            0% { transform: translate(0, 0) rotate(0deg) scale(0.9); }
+            25% { transform: translate(25px, -20px) rotate(10deg) scale(1.08); }
+            50% { transform: translate(-15px, -35px) rotate(-8deg) scale(1); }
+            75% { transform: translate(20px, -10px) rotate(6deg) scale(1.1); }
+            100% { transform: translate(0, 0) rotate(0deg) scale(0.9); }
+        }
+        .golden-fruit {
+            position: fixed;
+            z-index: 9990;
+            cursor: pointer;
+            animation: goldenDrift 3.5s ease-in-out infinite;
+            filter: drop-shadow(0 0 16px rgba(250, 204, 21, 0.95));
+            transition: transform 0.15s ease;
+        }
+        .golden-fruit:hover {
+            transform: scale(1.22);
+        }
+
+        /* Reacciones P2P gigantes volando por pantalla */
+        @keyframes reactionFly {
+            0% { opacity: 0; transform: translateY(40px) scale(0.5); }
+            20% { opacity: 1; transform: translateY(0) scale(1.1); }
+            80% { opacity: 1; transform: translateY(-40px) scale(1); }
+            100% { opacity: 0; transform: translateY(-90px) scale(0.8); }
+        }
+        .p2p-reaction-bubble {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 9995;
+            pointer-events: none;
+            animation: reactionFly 2.6s ease-out forwards;
+        }
+
+        /* Animación de aura de Frenesí Cooperativo */
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 15px rgba(250, 204, 21, 0.65); }
+            50% { box-shadow: 0 0 32px rgba(244, 63, 94, 0.95); }
+        }
+        .frenzy-active {
+            animation: pulseGlow 1.3s infinite;
+        }
+
+        /* Scrollbar personalizada */
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-amber-50 via-rose-50 to-emerald-50 min-h-screen text-slate-800 flex flex-col">
+
+    <!-- Contenedor de Notificaciones Toast -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
+
+    <!-- Modal Genérico (Confirmación / Importación / Progreso Offline) -->
+    <div id="custom-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 border-2 border-slate-100">
+            <h3 id="modal-title" class="text-xl font-bold text-slate-800 mb-2">Título</h3>
+            <p id="modal-desc" class="text-slate-600 text-sm mb-4 whitespace-pre-line">Descripción</p>
+            <textarea id="modal-input" class="hidden w-full h-28 p-3 rounded-xl border border-slate-300 text-xs font-mono mb-4 focus:outline-none focus:ring-2 focus:ring-amber-400" placeholder="Pega aquí tu código de guardado..."></textarea>
+            <div class="flex justify-end gap-2">
+                <button id="modal-cancel" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold transition">Cancelar</button>
+                <button id="modal-confirm" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-semibold shadow transition">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cabecera Principal -->
+    <header class="bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <!-- Logo y Mascota Activa -->
+            <div class="flex items-center gap-2.5">
+                <div class="bg-gradient-to-tr from-amber-400 via-rose-500 to-emerald-500 p-2 rounded-2xl shadow-md text-2xl">
+                    🥗
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg sm:text-2xl font-bold bg-gradient-to-r from-amber-600 via-rose-600 to-emerald-600 bg-clip-text text-transparent">
+                            FrutiClicker P2P
+                        </h1>
+                        <span id="active-pet-badge" class="hidden sm:inline-flex items-center gap-1 bg-indigo-100 text-indigo-800 text-[11px] font-bold px-2 py-0.5 rounded-full border border-indigo-200">
+                            🐾 Sin Mascota
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 font-medium">Edición Cósmica & Alquimia Cooperativa</p>
+                </div>
+            </div>
+
+            <!-- Indicadores Globales: Frenesí, Buffs Activos, Semillas, Audio y P2P -->
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Buffs de Batidos Activos -->
+                <div id="active-buffs-bar" class="flex items-center gap-1"></div>
+
+                <!-- Barra de Frenesí -->
+                <div id="frenzy-badge" class="flex items-center gap-2 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-2xl transition-all">
+                    <span class="text-base">🔥</span>
+                    <div class="flex flex-col">
+                        <div class="flex items-center justify-between gap-2 text-[11px] font-bold">
+                            <span id="frenzy-label" class="text-slate-700">Frenesí</span>
+                            <span id="frenzy-mult" class="text-rose-600">x1.0</span>
+                        </div>
+                        <div class="w-20 sm:w-28 h-1.5 bg-slate-200 rounded-full overflow-hidden mt-0.5">
+                            <div id="frenzy-bar" class="h-full bg-gradient-to-r from-amber-400 to-rose-500 transition-all duration-200" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Semillas Cósmicas -->
+                <button onclick="switchTab('cosmic')" class="flex items-center gap-1 bg-purple-100 hover:bg-purple-200 text-purple-900 border border-purple-300 px-2.5 py-1.5 rounded-2xl text-xs font-bold transition shadow-sm" title="Semillas Cósmicas (Prestigio y Mascotas)">
+                    <span>🌌</span>
+                    <span id="cosmic-seeds-display">0</span>
+                </button>
+
+                <!-- Botón Sonido Web Audio API -->
+                <button onclick="toggleSound()" id="btn-sound" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 p-1.5 rounded-2xl text-sm transition" title="Activar/Silenciar Sonidos Sintetizados">
+                    🔊
+                </button>
+
+                <!-- Estado P2P rápido -->
+                <button onclick="switchTab('multiplayer')" class="flex items-center gap-1.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300 px-3 py-1.5 rounded-2xl text-xs font-bold transition shadow-sm">
+                    <span id="p2p-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
+                    <span id="p2p-peers-count">0 Amigos</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Banner de Desafío Cooperativo P2P Activo (Visible en cualquier pestaña cuando hay evento) -->
+    <div id="coop-challenge-banner" class="hidden max-w-7xl mx-auto w-full px-4 pt-3">
+        <div class="bg-gradient-to-r from-indigo-600 via-purple-600 to-rose-600 text-white rounded-2xl p-3.5 shadow-lg border border-white/20 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div class="flex items-center gap-3 w-full sm:w-auto">
+                <span class="text-3xl animate-bounce">🏆</span>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="bg-white/20 text-[10px] uppercase tracking-wider font-extrabold px-2 py-0.5 rounded-full">Desafío de Sala P2P</span>
+                        <span id="challenge-timer" class="text-xs font-mono font-bold text-amber-300">30s</span>
+                    </div>
+                    <h3 id="challenge-title" class="font-bold text-sm sm:text-base">¡Cosecha Relámpago Cooperativa!</h3>
+                </div>
+            </div>
+            <div class="w-full sm:w-1/2 flex flex-col gap-1">
+                <div class="flex justify-between text-xs font-bold">
+                    <span id="challenge-progress-text">0 / 10,000 frutas</span>
+                    <span id="challenge-reward-text" class="text-amber-300">Premio: +2 🌌 y x3 Frenesí</span>
+                </div>
+                <div class="w-full h-3 bg-black/30 rounded-full overflow-hidden p-0.5">
+                    <div id="challenge-progress-bar" class="h-full bg-gradient-to-r from-amber-300 to-emerald-400 rounded-full transition-all duration-200" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Navegación Principal por Pestañas (5 Secciones) -->
+    <nav class="max-w-7xl mx-auto w-full px-4 pt-3">
+        <div class="grid grid-cols-5 gap-1.5 sm:gap-2 bg-white/85 p-1.5 rounded-2xl shadow-sm border border-slate-200/80">
+            <button onclick="switchTab('harvest')" id="tab-btn-harvest" class="tab-btn py-2 px-2 rounded-xl font-bold text-[11px] sm:text-sm flex items-center justify-center gap-1.5 transition bg-amber-500 text-white shadow">
+                <span>🧺</span> <span class="hidden xs:inline sm:inline">Cosecha</span>
+            </button>
+            <button onclick="switchTab('upgrades')" id="tab-btn-upgrades" class="tab-btn py-2 px-2 rounded-xl font-bold text-[11px] sm:text-sm flex items-center justify-center gap-1.5 transition text-slate-600 hover:bg-slate-100">
+                <span>🏪</span> <span class="hidden xs:inline sm:inline">Tienda</span>
+            </button>
+            <button onclick="switchTab('lab')" id="tab-btn-lab" class="tab-btn py-2 px-2 rounded-xl font-bold text-[11px] sm:text-sm flex items-center justify-center gap-1.5 transition text-slate-600 hover:bg-slate-100">
+                <span>🧪</span> <span class="hidden xs:inline sm:inline">Batidos</span>
+            </button>
+            <button onclick="switchTab('multiplayer')" id="tab-btn-multiplayer" class="tab-btn py-2 px-2 rounded-xl font-bold text-[11px] sm:text-sm flex items-center justify-center gap-1.5 transition text-slate-600 hover:bg-slate-100 relative">
+                <span>🌐</span> <span class="hidden xs:inline sm:inline">Sala P2P</span>
+                <span id="unread-badge" class="hidden absolute -top-1 -right-1 bg-rose-500 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold">!</span>
+            </button>
+            <button onclick="switchTab('cosmic')" id="tab-btn-cosmic" class="tab-btn py-2 px-2 rounded-xl font-bold text-[11px] sm:text-sm flex items-center justify-center gap-1.5 transition text-slate-600 hover:bg-slate-100">
+                <span>🌌</span> <span class="hidden xs:inline sm:inline">Cósmico</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Contenedor Principal -->
+    <main class="max-w-7xl mx-auto w-full px-4 py-4 flex-1">
+
+        <!-- ========================================================= -->
+        <!-- PESTAÑA 1: COSECHA DE FRUTAS (4 TARJETAS + SINERGIAS)     -->
+        <!-- ========================================================= -->
+        <section id="tab-harvest" class="tab-panel space-y-5">
+            <!-- Barra Superior de Producción y Controles Rápidos -->
+            <div class="bg-white/95 rounded-3xl p-4 shadow-sm border border-slate-200/80 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <p class="text-[11px] uppercase tracking-wider font-bold text-slate-400">Producción Total Combinada</p>
+                    <div class="flex items-baseline gap-2">
+                        <p class="text-2xl sm:text-3xl font-extrabold text-slate-800"><span id="total-fps">0</span></p>
+                        <span class="text-xs sm:text-sm font-semibold text-slate-500">frutas/seg</span>
+                        <span id="global-mult-tag" class="bg-emerald-100 text-emerald-800 text-xs font-bold px-2 py-0.5 rounded-full">x1.0 Global</span>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="triggerCoopPulse()" class="bg-gradient-to-r from-amber-500 to-rose-500 hover:from-amber-600 hover:to-rose-600 text-white font-bold px-4 py-2.5 rounded-2xl shadow-md active:scale-95 transition flex items-center gap-1.5 text-xs sm:text-sm">
+                        <span>⚡</span> Impulso Frenesí (+15%)
+                    </button>
+                    <button onclick="startCoopChallenge()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2.5 rounded-2xl shadow-md active:scale-95 transition flex items-center gap-1.5 text-xs sm:text-sm">
+                        <span>🎯</span> Desafío Sala
+                    </button>
+                </div>
+            </div>
+
+            <!-- Grid de las 4 Frutas -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- BANANA -->
+                <div class="bg-gradient-to-b from-yellow-50 to-amber-100/90 border-2 border-yellow-300 rounded-3xl p-5 shadow-md flex flex-col items-center justify-between relative overflow-hidden">
+                    <div class="w-full flex justify-between items-center mb-1">
+                        <span class="bg-yellow-200 text-yellow-900 text-xs font-bold px-3 py-0.5 rounded-full">Tropical</span>
+                        <span class="text-xs font-bold text-yellow-800">+<span id="fps-banana">0</span>/s</span>
+                    </div>
+                    <div class="text-center my-1">
+                        <h2 class="text-xl font-bold text-yellow-900">Bananas</h2>
+                        <p id="count-banana" class="text-3xl sm:text-4xl font-extrabold text-yellow-950 tracking-tight my-1">0</p>
+                        <p class="text-xs font-semibold text-yellow-700">+<span id="cpc-banana">1</span> por clic</p>
+                    </div>
+                    <button onclick="clickFruit('banana', event)" class="fruit-btn my-3 w-32 h-32 sm:w-36 sm:h-36 rounded-full bg-gradient-to-tr from-yellow-400 to-amber-300 border-4 border-white shadow-xl flex items-center justify-center text-6xl sm:text-7xl cursor-pointer">
+                        🍌
+                    </button>
+                    <div class="w-full pt-2 border-t border-yellow-300/60 flex justify-between text-xs font-semibold text-yellow-800">
+                        <span>Edificios: <strong id="bld-count-banana">0</strong></span>
+                        <span>Mult: <strong id="mult-banana">x1.0</strong></span>
+                    </div>
+                </div>
+
+                <!-- FRESA -->
+                <div class="bg-gradient-to-b from-rose-50 to-pink-100/90 border-2 border-rose-300 rounded-3xl p-5 shadow-md flex flex-col items-center justify-between relative overflow-hidden">
+                    <div class="w-full flex justify-between items-center mb-1">
+                        <span class="bg-rose-200 text-rose-900 text-xs font-bold px-3 py-0.5 rounded-full">Silvestre</span>
+                        <span class="text-xs font-bold text-rose-800">+<span id="fps-strawberry">0</span>/s</span>
+                    </div>
+                    <div class="text-center my-1">
+                        <h2 class="text-xl font-bold text-rose-900">Fresas</h2>
+                        <p id="count-strawberry" class="text-3xl sm:text-4xl font-extrabold text-rose-950 tracking-tight my-1">0</p>
+                        <p class="text-xs font-semibold text-rose-700">+<span id="cpc-strawberry">1</span> por clic</p>
+                    </div>
+                    <button onclick="clickFruit('strawberry', event)" class="fruit-btn my-3 w-32 h-32 sm:w-36 sm:h-36 rounded-full bg-gradient-to-tr from-rose-500 to-pink-400 border-4 border-white shadow-xl flex items-center justify-center text-6xl sm:text-7xl cursor-pointer">
+                        🍓
+                    </button>
+                    <div class="w-full pt-2 border-t border-rose-300/60 flex justify-between text-xs font-semibold text-rose-800">
+                        <span>Edificios: <strong id="bld-count-strawberry">0</strong></span>
+                        <span>Mult: <strong id="mult-strawberry">x1.0</strong></span>
+                    </div>
+                </div>
+
+                <!-- NARANJA -->
+                <div class="bg-gradient-to-b from-orange-50 to-orange-100/90 border-2 border-orange-300 rounded-3xl p-5 shadow-md flex flex-col items-center justify-between relative overflow-hidden">
+                    <div class="w-full flex justify-between items-center mb-1">
+                        <span class="bg-orange-200 text-orange-900 text-xs font-bold px-3 py-0.5 rounded-full">Cítrico</span>
+                        <span class="text-xs font-bold text-orange-800">+<span id="fps-orange">0</span>/s</span>
+                    </div>
+                    <div class="text-center my-1">
+                        <h2 class="text-xl font-bold text-orange-900">Naranjas</h2>
+                        <p id="count-orange" class="text-3xl sm:text-4xl font-extrabold text-orange-950 tracking-tight my-1">0</p>
+                        <p class="text-xs font-semibold text-orange-700">+<span id="cpc-orange">1</span> por clic</p>
+                    </div>
+                    <button onclick="clickFruit('orange', event)" class="fruit-btn my-3 w-32 h-32 sm:w-36 sm:h-36 rounded-full bg-gradient-to-tr from-orange-500 to-amber-400 border-4 border-white shadow-xl flex items-center justify-center text-6xl sm:text-7xl cursor-pointer">
+                        🍊
+                    </button>
+                    <div class="w-full pt-2 border-t border-orange-300/60 flex justify-between text-xs font-semibold text-orange-800">
+                        <span>Edificios: <strong id="bld-count-orange">0</strong></span>
+                        <span>Mult: <strong id="mult-orange">x1.0</strong></span>
+                    </div>
+                </div>
+
+                <!-- MANZANA -->
+                <div class="bg-gradient-to-b from-red-50 via-emerald-50/40 to-red-100/90 border-2 border-red-300 rounded-3xl p-5 shadow-md flex flex-col items-center justify-between relative overflow-hidden">
+                    <div class="w-full flex justify-between items-center mb-1">
+                        <span class="bg-emerald-200 text-emerald-900 text-xs font-bold px-3 py-0.5 rounded-full">Huerto</span>
+                        <span class="text-xs font-bold text-red-800">+<span id="fps-apple">0</span>/s</span>
+                    </div>
+                    <div class="text-center my-1">
+                        <h2 class="text-xl font-bold text-red-900">Manzanas</h2>
+                        <p id="count-apple" class="text-3xl sm:text-4xl font-extrabold text-red-950 tracking-tight my-1">0</p>
+                        <p class="text-xs font-semibold text-red-700">+<span id="cpc-apple">1</span> por clic</p>
+                    </div>
+                    <button onclick="clickFruit('apple', event)" class="fruit-btn my-3 w-32 h-32 sm:w-36 sm:h-36 rounded-full bg-gradient-to-tr from-red-500 to-emerald-400 border-4 border-white shadow-xl flex items-center justify-center text-6xl sm:text-7xl cursor-pointer">
+                        🍎
+                    </button>
+                    <div class="w-full pt-2 border-t border-red-300/60 flex justify-between text-xs font-semibold text-red-800">
+                        <span>Edificios: <strong id="bld-count-apple">0</strong></span>
+                        <span>Mult: <strong id="mult-apple">x1.0</strong></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel de Sinergia de Macedonia y Mascota Activa -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-white/95 rounded-3xl p-4 shadow-sm border border-slate-200/80">
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <h3 class="font-bold text-slate-800 text-sm flex items-center gap-1.5">
+                            <span>🍹</span> Sinergia de Macedonia
+                        </h3>
+                        <span id="synergy-bonus-badge" class="bg-indigo-100 text-indigo-800 text-xs font-bold px-2.5 py-0.5 rounded-full">
+                            Bono: +0%
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-600">
+                        Escala según la fruta de la que tengas menos cantidad. ¡Equilibra las 4 cosechas para maximizar el multiplicador global!
+                    </p>
+                </div>
+
+                <div class="bg-white/95 rounded-3xl p-4 shadow-sm border border-slate-200/80 flex items-center justify-between gap-3">
+                    <div>
+                        <h3 class="font-bold text-slate-800 text-sm flex items-center gap-1.5">
+                            <span>🐾</span> Compañero Frutal Activo
+                        </h3>
+                        <p id="harvest-pet-desc" class="text-xs text-slate-600 mt-1">
+                            Ninguna mascota equipada. Ve a la pestaña <strong>Cósmico</strong> para eclosionar mascotas con habilidades automáticas.
+                        </p>
+                    </div>
+                    <button onclick="switchTab('cosmic')" class="px-3 py-2 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-800 font-bold text-xs shrink-0 transition">
+                        Ver Mascotas
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- PESTAÑA 2: TIENDA (20 EDIFICIOS + 16 MEJORAS PROFUNDAS)    -->
+        <!-- ========================================================= -->
+        <section id="tab-upgrades" class="tab-panel hidden space-y-6">
+            <!-- Barra pegajosa de recursos -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sticky top-14 z-20 bg-white/95 backdrop-blur p-2.5 rounded-2xl shadow border border-slate-200">
+                <div class="flex items-center justify-between bg-yellow-100 px-3 py-1.5 rounded-xl">
+                    <span class="font-bold text-yellow-900 text-sm">🍌 <span id="mini-banana">0</span></span>
+                    <span class="text-[11px] font-semibold text-yellow-700">+<span id="mini-fps-banana">0</span>/s</span>
+                </div>
+                <div class="flex items-center justify-between bg-rose-100 px-3 py-1.5 rounded-xl">
+                    <span class="font-bold text-rose-900 text-sm">🍓 <span id="mini-strawberry">0</span></span>
+                    <span class="text-[11px] font-semibold text-rose-700">+<span id="mini-fps-strawberry">0</span>/s</span>
+                </div>
+                <div class="flex items-center justify-between bg-orange-100 px-3 py-1.5 rounded-xl">
+                    <span class="font-bold text-orange-900 text-sm">🍊 <span id="mini-orange">0</span></span>
+                    <span class="text-[11px] font-semibold text-orange-700">+<span id="mini-fps-orange">0</span>/s</span>
+                </div>
+                <div class="flex items-center justify-between bg-red-100 px-3 py-1.5 rounded-xl">
+                    <span class="font-bold text-red-900 text-sm">🍎 <span id="mini-apple">0</span></span>
+                    <span class="text-[11px] font-semibold text-red-700">+<span id="mini-fps-apple">0</span>/s</span>
+                </div>
+            </div>
+
+            <!-- Mejoras Especiales y Árbol de Sinergias -->
+            <div>
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <span>✨</span> Árbol de Mejoras y Sinergias (<span id="upgrades-owned-count">0/16</span>)
+                    </h2>
+                    <label class="flex items-center gap-1.5 text-xs font-bold text-slate-600 cursor-pointer">
+                        <input type="checkbox" id="hide-bought-upgrades" onchange="renderShop()" class="rounded text-amber-500">
+                        Ocultar compradas
+                    </label>
+                </div>
+                <div id="special-upgrades-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <!-- Renderizado dinámico -->
+                </div>
+            </div>
+
+            <!-- 20 Edificios (5 Tiers por Fruta) con Filtro y Compra x1/x10/x100/MAX -->
+            <div>
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <span>🏭</span> Megaestructuras y Generadores (20 Edificios)
+                    </h2>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <!-- Filtro por fruta -->
+                        <div class="flex gap-1 bg-white p-1 rounded-xl border border-slate-200 text-xs font-bold">
+                            <button onclick="setFruitFilter('all')" id="filter-all" class="filter-btn px-2.5 py-1 rounded-lg bg-slate-800 text-white">Todas</button>
+                            <button onclick="setFruitFilter('banana')" id="filter-banana" class="filter-btn px-2.5 py-1 rounded-lg text-slate-600 hover:bg-yellow-100">🍌</button>
+                            <button onclick="setFruitFilter('strawberry')" id="filter-strawberry" class="filter-btn px-2.5 py-1 rounded-lg text-slate-600 hover:bg-rose-100">🍓</button>
+                            <button onclick="setFruitFilter('orange')" id="filter-orange" class="filter-btn px-2.5 py-1 rounded-lg text-slate-600 hover:bg-orange-100">🍊</button>
+                            <button onclick="setFruitFilter('apple')" id="filter-apple" class="filter-btn px-2.5 py-1 rounded-lg text-slate-600 hover:bg-red-100">🍎</button>
+                        </div>
+                        <!-- Multiplicador de compra -->
+                        <div class="flex gap-1 bg-slate-200/80 p-1 rounded-xl text-xs font-bold">
+                            <button onclick="setBuyAmount(1)" id="buy-amt-1" class="buy-amt-btn px-2.5 py-1 rounded-lg bg-white text-slate-800 shadow">x1</button>
+                            <button onclick="setBuyAmount(10)" id="buy-amt-10" class="buy-amt-btn px-2.5 py-1 rounded-lg text-slate-600">x10</button>
+                            <button onclick="setBuyAmount(100)" id="buy-amt-100" class="buy-amt-btn px-2.5 py-1 rounded-lg text-slate-600">x100</button>
+                            <button onclick="setBuyAmount('MAX')" id="buy-amt-MAX" class="buy-amt-btn px-2.5 py-1 rounded-lg text-slate-600">MAX</button>
+                        </div>
+                    </div>
+                </div>
+                <div id="buildings-list" class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    <!-- Renderizado dinámico -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- PESTAÑA 3: LABORATORIO DE ZUMOS Y BATIDOS (CRAFTING)      -->
+        <!-- ========================================================= -->
+        <section id="tab-lab" class="tab-panel hidden space-y-6">
+            <div class="bg-gradient-to-r from-teal-600 via-emerald-600 to-cyan-600 text-white rounded-3xl p-6 shadow-lg">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <span class="bg-white/20 text-xs font-bold px-3 py-1 rounded-full">🧪 Alquimia Frutal</span>
+                        <h2 class="text-2xl font-bold mt-2">Laboratorio de Zumos y Batidos</h2>
+                        <p class="text-sm text-emerald-100 mt-1 max-w-2xl">
+                            Combina tus reservas de 🍌, 🍓, 🍊 y 🍎 para destilar potentes elixires temporales o permanentes. ¡También puedes servir una ronda gratis a tus amigos conectados por P2P!
+                        </p>
+                    </div>
+                    <div class="bg-black/20 rounded-2xl p-3.5 text-xs space-y-1 min-w-[200px]">
+                        <div class="font-bold text-amber-300">Reservas Actuales:</div>
+                        <div class="grid grid-cols-2 gap-x-4 gap-y-1 font-semibold">
+                            <span>🍌 <span id="lab-res-banana">0</span></span>
+                            <span>🍓 <span id="lab-res-strawberry">0</span></span>
+                            <span>🍊 <span id="lab-res-orange">0</span></span>
+                            <span>🍎 <span id="lab-res-apple">0</span></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recetas de Batidos -->
+            <div id="smoothies-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Renderizado dinámico -->
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- PESTAÑA 4: MULTIJUGADOR P2P ENRIQUECIDO                   -->
+        <!-- ========================================================= -->
+        <section id="tab-multiplayer" class="tab-panel hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                
+                <!-- Columna 1: Perfil con Avatar y Conexión P2P -->
+                <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200 space-y-4">
+                    <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <span>📡</span> Tu Perfil & Conexión P2P
+                    </h2>
+
+                    <!-- Selector de Avatar y Apodo -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Elige tu Avatar y Apodo</label>
+                        <div class="flex gap-1.5 mb-2 flex-wrap">
+                            <button onclick="setAvatar('👨‍🌾')" class="avatar-opt w-8 h-8 rounded-xl bg-slate-100 hover:bg-amber-100 text-lg flex items-center justify-center border border-slate-200">👨‍🌾</button>
+                            <button onclick="setAvatar('👩‍🌾')" class="avatar-opt w-8 h-8 rounded-xl bg-slate-100 hover:bg-amber-100 text-lg flex items-center justify-center border border-slate-200">👩‍🌾</button>
+                            <button onclick="setAvatar('🐵')" class="avatar-opt w-8 h-8 rounded-xl bg-slate-100 hover:bg-amber-100 text-lg flex items-center justify-center border border-slate-200">🐵</button>
+                            <button onclick="setAvatar('🦊')" class="avatar-opt w-8 h-8 rounded-xl bg-slate-100 hover:bg-amber-100 text-lg flex items-center justify-center border border-slate-200">🦊</button>
+                            <button onclick="setAvatar('🤖')" class="avatar-opt w-8 h-8 rounded-xl bg-slate-100 hover:bg-amber-100 text-lg flex items-center justify-center border border-slate-200">🤖</button>
+                            <button onclick="setAvatar('👽')" class="avatar-opt w-8 h-8 rounded-xl bg-slate-100 hover:bg-amber-100 text-lg flex items-center justify-center border border-slate-200">👽</button>
+                        </div>
+                        <div class="flex gap-2">
+                            <input id="player-name-input" type="text" maxlength="18" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-400" placeholder="Tu apodo...">
+                            <button onclick="savePlayerName()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition">Guardar</button>
+                        </div>
+                    </div>
+
+                    <!-- Tu ID de Sala P2P -->
+                    <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200">
+                        <label class="block text-xs font-bold text-slate-500 mb-1">Tu Código de Sala WebRTC</label>
+                        <div class="flex items-center gap-2">
+                            <input id="my-peer-id" type="text" readonly value="Generando ID..." class="w-full bg-white px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono text-slate-700 select-all">
+                            <button onclick="copyPeerId()" class="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow transition shrink-0">
+                                📋 Copiar
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Conectar a un Amigo -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Unirse a Sala de Amigo</label>
+                        <div class="flex gap-2">
+                            <input id="connect-peer-id" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-amber-400" placeholder="Pega el código del amigo...">
+                            <button onclick="connectToPeer()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow transition shrink-0">
+                                Conectar
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Simulador de Amigo Bot Avanzado -->
+                    <div class="pt-3 border-t border-slate-100">
+                        <button onclick="toggleSimulatedFriend()" id="btn-sim-bot" class="w-full py-2.5 px-4 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-xs flex items-center justify-center gap-2 transition">
+                            <span>🤖</span> <span id="sim-bot-text">Añadir Bot Amigo Cooperativo</span>
+                        </button>
+                        <p class="text-[11px] text-slate-400 mt-1.5 text-center">
+                            Participa en desafíos, devuelve regalos, envía reacciones y suma +10% de producción.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Columna 2: Marcador en Vivo, Regalos y Desafío Cooperativo -->
+                <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between space-y-4">
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                <span>🏆</span> Marcador en Vivo
+                            </h2>
+                            <span id="room-total-fps" class="text-xs font-bold bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full">
+                                Sala: 0/s
+                            </span>
+                        </div>
+
+                        <!-- Lista de jugadores conectados -->
+                        <div id="peers-list" class="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+                            <!-- Renderizado dinámico -->
+                        </div>
+                    </div>
+
+                    <!-- Acciones Cooperativas -->
+                    <div class="space-y-3">
+                        <button onclick="startCoopChallenge()" class="w-full py-2.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-2">
+                            <span>🎯</span> Iniciar Desafío Cooperativo de 30s
+                        </button>
+
+                        <div class="bg-amber-50/90 border border-amber-200 rounded-2xl p-3 space-y-2">
+                            <p class="text-xs font-bold text-amber-900">🎁 Regalar 10% de Reserva a la Sala (+20% Frenesí)</p>
+                            <div class="grid grid-cols-4 gap-1.5">
+                                <button onclick="sendGiftToRoom('banana')" class="py-2 rounded-xl bg-yellow-400 hover:bg-yellow-500 text-yellow-950 font-bold text-xs shadow-sm active:scale-95 transition">🍌 Dar</button>
+                                <button onclick="sendGiftToRoom('strawberry')" class="py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs shadow-sm active:scale-95 transition">🍓 Dar</button>
+                                <button onclick="sendGiftToRoom('orange')" class="py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs shadow-sm active:scale-95 transition">🍊 Dar</button>
+                                <button onclick="sendGiftToRoom('apple')" class="py-2 rounded-xl bg-red-500 hover:bg-red-600 text-white font-bold text-xs shadow-sm active:scale-95 transition">🍎 Dar</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Columna 3: Chat y Reacciones Animadas -->
+                <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200 flex flex-col h-[480px]">
+                    <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2 mb-3">
+                        <span>💬</span> Chat y Reacciones P2P
+                    </h2>
+
+                    <div id="chat-messages" class="flex-1 bg-slate-50 rounded-2xl p-3 overflow-y-auto space-y-2 border border-slate-200/80 text-xs">
+                        <div class="text-slate-400 italic text-center py-2">Canal P2P listo. ¡Invita a un amigo o activa el Bot!</div>
+                    </div>
+
+                    <!-- Reacciones flotantes en pantalla para toda la sala -->
+                    <div class="flex justify-between gap-1 my-2">
+                        <button onclick="sendFloatingReaction('🍌', '¡Lluvia de Bananas!')" class="flex-1 py-1.5 bg-yellow-100 hover:bg-yellow-200 rounded-xl text-base transition" title="Reacción Banana">🍌</button>
+                        <button onclick="sendFloatingReaction('🍓', '¡Fresa Suprema!')" class="flex-1 py-1.5 bg-rose-100 hover:bg-rose-200 rounded-xl text-base transition" title="Reacción Fresa">🍓</button>
+                        <button onclick="sendFloatingReaction('🍊', '¡Poder Cítrico!')" class="flex-1 py-1.5 bg-orange-100 hover:bg-orange-200 rounded-xl text-base transition" title="Reacción Naranja">🍊</button>
+                        <button onclick="sendFloatingReaction('🍎', '¡Manzana Dorada!')" class="flex-1 py-1.5 bg-red-100 hover:bg-red-200 rounded-xl text-base transition" title="Reacción Manzana">🍎</button>
+                        <button onclick="sendFloatingReaction('🔥', '¡A tope con el Frenesí!')" class="flex-1 py-1.5 bg-amber-100 hover:bg-amber-200 rounded-xl text-base transition" title="Reacción Fuego">🔥</button>
+                        <button onclick="sendFloatingReaction('🎉', '¡GG Equipo!')" class="flex-1 py-1.5 bg-purple-100 hover:bg-purple-200 rounded-xl text-base transition" title="Celebrar">🎉</button>
+                    </div>
+
+                    <form onsubmit="sendChatMessage(event)" class="flex gap-2">
+                        <input id="chat-input" type="text" maxlength="120" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-400" placeholder="Escribe un mensaje...">
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow transition">Enviar</button>
+                    </form>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- PESTAÑA 5: CÓSMICO (PRESTIGIO, MASCOTAS, LOGROS Y DATOS)  -->
+        <!-- ========================================================= -->
+        <section id="tab-cosmic" class="tab-panel hidden space-y-6">
+            
+            <!-- Bloque Superior: Ascensión y Tienda de Semillas Cósmicas -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Panel de Ascensión -->
+                <div class="bg-gradient-to-br from-indigo-950 via-purple-900 to-slate-900 text-white rounded-3xl p-6 shadow-xl flex flex-col justify-between">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 bg-white/15 px-3 py-1 rounded-full text-xs font-bold text-purple-200 mb-3">
+                            <span>🌌</span> Renacimiento Estelar
+                        </span>
+                        <h2 class="text-2xl font-bold mb-2">Ensalada Cósmica</h2>
+                        <p class="text-xs text-purple-200 mb-4">
+                            Reinicia tus frutas, edificios y mejoras normales para cosechar <strong>Semillas Cósmicas</strong>. Cada semilla guardada da <strong>+10%</strong> permanente y sirve para desbloquear mascotas y mejoras celestiales.
+                        </p>
+                        <div class="bg-white/10 rounded-2xl p-3.5 space-y-2 mb-4 text-xs">
+                            <div class="flex justify-between">
+                                <span class="text-purple-200">Semillas disponibles:</span>
+                                <span class="font-bold text-amber-300" id="prestige-current-seeds">0 (+0%)</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-purple-200">Semillas al ascender ahora:</span>
+                                <span class="font-bold text-emerald-300" id="prestige-claimable-seeds">+0</span>
+                            </div>
+                        </div>
+                    </div>
+                    <button onclick="confirmPrestige()" id="btn-prestige" class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-rose-500 hover:from-amber-500 hover:to-rose-600 text-slate-950 font-extrabold shadow-lg transition disabled:opacity-40 disabled:cursor-not-allowed text-sm">
+                        ✨ Ascender y Reclamar Semillas
+                    </button>
+                </div>
+
+                <!-- Árbol de Mejoras de Prestigio (Gastar Semillas Cósmicas) -->
+                <div class="lg:col-span-2 bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                            <span>🌳</span> Árbol de Sabiduría Cósmica
+                        </h2>
+                        <span class="text-xs font-bold bg-purple-100 text-purple-900 px-3 py-1 rounded-full">
+                            Disponibles: <span id="tree-seeds-avail">0</span> 🌌
+                        </span>
+                    </div>
+                    <div id="prestige-tree-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <!-- Renderizado dinámico -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Santuario de Mascotas Frutales -->
+            <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                            <span>🐾</span> Santuario de Mascotas Frutales
+                        </h2>
+                        <p class="text-xs text-slate-500">Eclosiona compañeros con Semillas Cósmicas y equipa uno para recibir su habilidad pasiva.</p>
+                    </div>
+                </div>
+                <div id="pets-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <!-- Renderizado dinámico -->
+                </div>
+            </div>
+
+            <!-- Logros y Gestión de Guardado -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Logros -->
+                <div class="lg:col-span-2 bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                            <span>🏅</span> Logros Desbloqueados
+                        </h2>
+                        <span id="achievements-counter" class="text-xs font-bold bg-amber-100 text-amber-800 px-3 py-1 rounded-full">0 / 0</span>
+                    </div>
+                    <div id="achievements-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
+                        <!-- Renderizado dinámico -->
+                    </div>
+                </div>
+
+                <!-- Guardado y Estadísticas -->
+                <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 flex flex-col justify-between space-y-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800 mb-2 flex items-center gap-2">
+                            <span>💾</span> Datos y Respaldo
+                        </h2>
+                        <div class="grid grid-cols-2 gap-2 text-xs mb-3">
+                            <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                                <span class="text-slate-400 block">Clics Totales</span>
+                                <strong id="stat-total-clicks" class="text-base text-slate-800">0</strong>
+                            </div>
+                            <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                                <span class="text-slate-400 block">Frutas Históricas</span>
+                                <strong id="stat-lifetime-fruits" class="text-base text-slate-800">0</strong>
+                            </div>
+                            <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                                <span class="text-slate-400 block">Frutas Doradas</span>
+                                <strong id="stat-golden-clicks" class="text-base text-amber-600">0</strong>
+                            </div>
+                            <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                                <span class="text-slate-400 block">Batidos Creados</span>
+                                <strong id="stat-smoothies-crafted" class="text-base text-emerald-600">0</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button onclick="saveGame(true)" class="py-2 px-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shadow transition">💾 Guardar</button>
+                            <button onclick="exportSave()" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs shadow transition">📤 Exportar</button>
+                            <button onclick="openImportModal()" class="py-2 px-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow transition">📥 Importar</button>
+                        </div>
+                        <button onclick="confirmHardReset()" class="w-full text-center text-xs font-bold text-rose-500 hover:text-rose-700 underline pt-1">
+                            Borrar datos y reiniciar de cero
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        /* ==========================================================================
+           1. MOTOR DE AUDIO PROCEDURAL (WEB AUDIO API SIN ARCHIVOS EXTERNOS)
+           ========================================================================== */
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playSound(type) {
+            if (!state.soundEnabled) return;
+            initAudio();
+            if (!audioCtx) return;
+
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === 'click') {
+                // Pop suave y orgánico con ligera variación de tono
+                osc.type = 'sine';
+                const freq = 340 + Math.random() * 140;
+                osc.frequency.setValueAtTime(freq, now);
+                osc.frequency.exponentialRampToValueAtTime(freq * 1.45, now + 0.07);
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+                osc.start(now);
+                osc.stop(now + 0.08);
+            } else if (type === 'buy') {
+                // Acorde ascendente limpio
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(440, now);
+                osc.frequency.setValueAtTime(554.37, now + 0.06);
+                osc.frequency.setValueAtTime(659.25, now + 0.12);
+                gain.gain.setValueAtTime(0.09, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                osc.start(now);
+                osc.stop(now + 0.25);
+            } else if (type === 'golden') {
+                // Campanilla brillante mágica
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, now);
+                osc.frequency.setValueAtTime(1174.66, now + 0.08);
+                osc.frequency.setValueAtTime(1567.98, now + 0.16);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+                osc.start(now);
+                osc.stop(now + 0.45);
+            } else if (type === 'fanfare') {
+                // Fanfarria para regalos P2P, desafíos o ascensión
+                osc.type = 'triangle';
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((n, idx) => {
+                    osc.frequency.setValueAtTime(n, now + idx * 0.09);
+                });
+                gain.gain.setValueAtTime(0.11, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+                osc.start(now);
+                osc.stop(now + 0.5);
+            }
+        }
+
+        function toggleSound() {
+            state.soundEnabled = !state.soundEnabled;
+            document.getElementById('btn-sound').textContent = state.soundEnabled ? '🔊' : '🔇';
+            if (state.soundEnabled) playSound('click');
+            saveGame(false);
+        }
+
+        /* ==========================================================================
+           2. DEFINICIONES DE CONTENIDO (20 EDIFICIOS, 16 MEJORAS, BATIDOS, MASCOTAS)
+           ========================================================================== */
+        const FRUITS = {
+            banana: { id: 'banana', name: 'Banana', plural: 'Bananas', emoji: '🍌', color: 'yellow' },
+            strawberry: { id: 'strawberry', name: 'Fresa', plural: 'Fresas', emoji: '🍓', color: 'rose' },
+            orange: { id: 'orange', name: 'Naranja', plural: 'Naranjas', emoji: '🍊', color: 'orange' },
+            apple: { id: 'apple', name: 'Manzana', plural: 'Manzanas', emoji: '🍎', color: 'red' }
+        };
+
+        // 20 Edificios (5 Tiers por cada fruta)
+        const BUILDINGS_DEF = [
+            // BANANA (5 Tiers)
+            { id: 'b_t1', tier: 1, fruit: 'banana', name: 'Platanero Joven', icon: '🌴', baseCost: 15, baseFps: 0.6, desc: 'Cultivo básico de racimos dulces.' },
+            { id: 'b_t2', tier: 2, fruit: 'banana', name: 'Plantación Tropical', icon: '🏝️', baseCost: 160, baseFps: 5, desc: 'Isla entera dedicada al potasio.' },
+            { id: 'b_t3', tier: 3, fruit: 'banana', name: 'Refinería de Batidos', icon: '🥤', baseCost: 1800, baseFps: 42, desc: 'Procesamiento automático a alta presión.' },
+            { id: 'b_t4', tier: 4, fruit: 'banana', name: 'Colisionador de Potasio', icon: '⚛️', baseCost: 22000, baseFps: 380, desc: 'Genera bananas cuánticas por fisión.' },
+            { id: 'b_t5', tier: 5, fruit: 'banana', name: 'Reactor de Plasma Banana', icon: '🌟', baseCost: 300000, baseFps: 3600, desc: 'Megaestructura estelar alimentada por plátanos.' },
+
+            // FRESA (5 Tiers)
+            { id: 's_t1', tier: 1, fruit: 'strawberry', name: 'Maceta Silvestre', icon: '🪴', baseCost: 15, baseFps: 0.6, desc: 'Pequeño huerto aromático de balcón.' },
+            { id: 's_t2', tier: 2, fruit: 'strawberry', name: 'Invernadero de Cristal', icon: '🏡', baseCost: 160, baseFps: 5, desc: 'Humedad y luz óptimas 24/7.' },
+            { id: 's_t3', tier: 3, fruit: 'strawberry', name: 'Taller de Mermelada', icon: '🍯', baseCost: 1800, baseFps: 42, desc: 'Concentración dulce de alta pureza.' },
+            { id: 's_t4', tier: 4, fruit: 'strawberry', name: 'Sintetizador Molecular', icon: '🧬', baseCost: 22000, baseFps: 380, desc: 'Replica fresas perfectas átomo a átomo.' },
+            { id: 's_t5', tier: 5, fruit: 'strawberry', name: 'Nebulosa de Fresa', icon: '🌌', baseCost: 300000, baseFps: 3600, desc: 'Nube interestelar que condensa frutos rojos.' },
+
+            // NARANJA (5 Tiers)
+            { id: 'o_t1', tier: 1, fruit: 'orange', name: 'Naranjo Valenciano', icon: '🌳', baseCost: 15, baseFps: 0.6, desc: 'Árbol mediterráneo cargado de vitamina C.' },
+            { id: 'o_t2', tier: 2, fruit: 'orange', name: 'Exprimidor Hidráulico', icon: '🧃', baseCost: 160, baseFps: 5, desc: 'Prensa cítrica de rendimiento industrial.' },
+            { id: 'o_t3', tier: 3, fruit: 'orange', name: 'Huerta Solar Cítrica', icon: '☀️', baseCost: 1800, baseFps: 42, desc: 'Espejos orbitales enfocan luz solar.' },
+            { id: 'o_t4', tier: 4, fruit: 'orange', name: 'Central de Fusión Cítrica', icon: '⚡', baseCost: 22000, baseFps: 380, desc: 'Convierte energía pura en naranjas.' },
+            { id: 'o_t5', tier: 5, fruit: 'orange', name: 'Estrella de Dyson Cítrica', icon: '🪐', baseCost: 300000, baseFps: 3600, desc: 'Rodea una estrella entera para cultivar.' },
+
+            // MANZANA (5 Tiers)
+            { id: 'a_t1', tier: 1, fruit: 'apple', name: 'Manzano Silvestre', icon: '🌲', baseCost: 15, baseFps: 0.6, desc: 'Manzanas crujientes listas para cosechar.' },
+            { id: 'a_t2', tier: 2, fruit: 'apple', name: 'Lagar de Sidra Real', icon: '🛢️', baseCost: 160, baseFps: 5, desc: 'Fermentación artesanal de alto valor.' },
+            { id: 'a_t3', tier: 3, fruit: 'apple', name: 'Bio-Huerto Gravitatorio', icon: '🍏', baseCost: 1800, baseFps: 42, desc: 'Inspirado en las leyes de Newton.' },
+            { id: 'a_t4', tier: 4, fruit: 'apple', name: 'Singularidad de Manzana', icon: '🌀', baseCost: 22000, baseFps: 380, desc: 'Curva el espacio-tiempo hacia el huerto.' },
+            { id: 'a_t5', tier: 5, fruit: 'apple', name: 'Agujero Blanco de Manzana', icon: '💫', baseCost: 300000, baseFps: 3600, desc: 'Expulsa materia frutal infinita al cosmos.' }
+        ];
+
+        // 16 Mejoras Profundas (Herramientas, Tiers, Sinergias Cruzadas y Especiales)
+        const UPGRADES_DEF = [
+            { id: 'u_gloves', name: 'Guantes de Cosecha', icon: '🧤', costFruit: 'banana', cost: 60, desc: 'Duplica (x2) la potencia de clic de TODAS las frutas.', type: 'clickMult', value: 2 },
+            { id: 'u_basket', name: 'Cesta de Mimbre XL', icon: '🧺', costFruit: 'strawberry', cost: 140, desc: 'Duplica (x2) la producción de todos los edificios Tier 1.', type: 'tierMult', tier: 1, value: 2 },
+            { id: 'u_fertilizer', name: 'Abono Orgánico Supremo', icon: '🌱', costFruit: 'orange', cost: 400, desc: '+50% a la producción automática global.', type: 'globalFpsMult', value: 1.5 },
+            { id: 'u_pruning', name: 'Tijeras de Poda Láser', icon: '✂️', costFruit: 'apple', cost: 900, desc: 'Triplica (x3) la potencia de tus clics manuales.', type: 'clickMult', value: 3 },
+            { id: 'u_t2_boost', name: 'Riego por Goteo Inteligente', icon: '💧', costFruit: 'banana', cost: 1600, desc: 'Duplica (x2) todos los edificios Tier 2.', type: 'tierMult', tier: 2, value: 2 },
+            { id: 'u_cross_bs', name: 'Sinergia Batido Fresa-Plátano', icon: '🥤', costFruit: 'strawberry', cost: 3200, desc: 'Bananas y Fresas ganan +60% de producción.', type: 'fruitPair', fruits: ['banana', 'strawberry'], value: 1.6 },
+            { id: 'u_cross_oa', name: 'Sinergia Ponche Naranja-Manzana', icon: '🍹', costFruit: 'orange', cost: 3200, desc: 'Naranjas y Manzanas ganan +60% de producción.', type: 'fruitPair', fruits: ['orange', 'apple'], value: 1.6 },
+            { id: 'u_smoothie', name: 'Macedonia Maestra', icon: '🥗', costFruit: 'apple', cost: 6500, desc: 'Duplica (x2) el bono de Sinergia de Macedonia.', type: 'synergyMult', value: 2 },
+            { id: 'u_t3_boost', name: 'Automatización Robótica', icon: '🦾', costFruit: 'banana', cost: 14000, desc: 'Duplica (x2) todos los edificios Tier 3.', type: 'tierMult', tier: 3, value: 2 },
+            { id: 'u_golden_magnet', name: 'Imán de Frutas Doradas', icon: '🧲', costFruit: 'orange', cost: 22000, desc: 'Las Frutas Doradas aparecen un 40% más seguido y dan +50% premio.', type: 'goldenBoost', value: 1.5 },
+            { id: 'u_drone', name: 'Enjambre Polinizador', icon: '🐝', costFruit: 'strawberry', cost: 45000, desc: 'Duplica (x2) toda la producción automática global.', type: 'globalFpsMult', value: 2 },
+            { id: 'u_click_echo', name: 'Eco de Cosecha', icon: '🔊', costFruit: 'apple', cost: 80000, desc: 'Cada clic suma un 12% adicional de tu producción por segundo.', type: 'clickFpsScale', value: 0.12 },
+            { id: 'u_t4_boost', name: 'Acelerador Subatómico', icon: '⚛️', costFruit: 'banana', cost: 160000, desc: 'Duplica (x2) todos los edificios Tier 4.', type: 'tierMult', tier: 4, value: 2 },
+            { id: 'u_frenzy_core', name: 'Núcleo de Frenesí Estable', icon: '🔥', costFruit: 'rose' in FRUITS ? 'rose' : 'strawberry', cost: 300000, desc: 'El Frenesí Cooperativo pasa de x2.5 a x3.5 de multiplicador.', type: 'frenzyPower', value: 3.5 },
+            { id: 'u_t5_boost', name: 'Ingeniería Dyson Galáctica', icon: '🌌', costFruit: 'orange', cost: 950000, desc: 'Duplica (x2) todas las Megaestructuras Tier 5.', type: 'tierMult', tier: 5, value: 2 },
+            { id: 'u_omega_fruit', name: 'Fruto del Edén Cósmico', icon: '👑', costFruit: 'apple', cost: 2500000, desc: 'Triplica (x3) TODA la producción y clics del juego.', type: 'globalAllMult', value: 3 }
+        ];
+
+        // Recetas del Laboratorio de Batidos (Crafting)
+        const SMOOTHIES_DEF = [
+            {
+                id: 'sm_tropical',
+                name: 'Batido Tropical Energético',
+                icon: '🍹',
+                type: 'temp',
+                duration: 60,
+                costs: { banana: 250, strawberry: 250, orange: 250, apple: 250 },
+                desc: 'Multiplica x3 toda la producción automática durante 60 segundos.',
+                shareable: true
+            },
+            {
+                id: 'sm_golden',
+                name: 'Néctar de Oro Líquido',
+                icon: '✨',
+                type: 'temp',
+                duration: 90,
+                costs: { banana: 800, strawberry: 400, orange: 1200, apple: 400 },
+                desc: 'Invoca inmediatamente una Fruta Dorada y aumenta la suerte dorada por 90s.',
+                shareable: true
+            },
+            {
+                id: 'sm_frenzy_shot',
+                name: 'Chupito Volcánico Cítrico',
+                icon: '🌶️',
+                type: 'instant',
+                costs: { banana: 500, strawberry: 1000, orange: 1000, apple: 500 },
+                desc: 'Activa el Frenesí Cooperativo al 100% al instante para toda la sala.',
+                shareable: true
+            },
+            {
+                id: 'sm_elixir_synergy',
+                name: 'Elixir Eterno de Macedonia',
+                icon: '🧪',
+                type: 'perm',
+                maxStacks: 10,
+                costs: { banana: 2500, strawberry: 2500, orange: 2500, apple: 2500 },
+                desc: 'Otorga +25% permanente a la Sinergia de Macedonia (Máx. 10 dosis).',
+                shareable: false
+            },
+            {
+                id: 'sm_cosmic_dew',
+                name: 'Rocío Astral Concentrado',
+                icon: '🔮',
+                type: 'perm',
+                maxStacks: 5,
+                costs: { banana: 15000, strawberry: 15000, orange: 15000, apple: 15000 },
+                desc: 'Aumenta +20% permanente a toda la producción global (Máx. 5 dosis).',
+                shareable: false
+            }
+        ];
+
+        // Mascotas Coleccionables (Desbloqueables con Semillas Cósmicas)
+        const PETS_DEF = [
+            {
+                id: 'pet_monkey',
+                name: 'Mono Doradito',
+                icon: '🐒',
+                cost: 1,
+                desc: 'Realiza 4 auto-clics por segundo en la fruta con menor cantidad.'
+            },
+            {
+                id: 'pet_bee',
+                name: 'Abeja Reina Real',
+                icon: '🐝',
+                cost: 3,
+                desc: 'Aumenta +35% la producción automática global de todas las frutas.'
+            },
+            {
+                id: 'pet_hummingbird',
+                name: 'Colibrí Cítrico',
+                icon: '🐦',
+                cost: 6,
+                desc: 'Recoge automáticamente las Frutas Doradas tras 3s y duplica su recompensa.'
+            },
+            {
+                id: 'pet_dragon',
+                name: 'Dragón de Manzana',
+                icon: '🐉',
+                cost: 12,
+                desc: 'Duplica (x2) toda la producción y eleva la eficiencia offline al 100%.'
+            }
+        ];
+
+        // Árbol de Prestigio Cósmico (Mejoras permanentes compradas con Semillas Cósmicas)
+        const PRESTIGE_TREE_DEF = [
+            { id: 'pt_starter', name: 'Kit de Inicio Rápido', icon: '🚀', cost: 1, desc: 'Comienza cada partida con 5 edificios Tier 1 de cada fruta gratis.' },
+            { id: 'pt_frenzy_time', name: 'Frenesí Prolongado', icon: '⏳', cost: 2, desc: 'Aumenta la duración del Frenesí Cooperativo de 20s a 35s.' },
+            { id: 'pt_coop_gift', name: 'Generosidad Estelar', icon: '🎁', cost: 3, desc: 'Los regalos enviados/recibidos por P2P otorgan +50% extra de frutas.' },
+            { id: 'pt_offline', name: 'Cosecha Nocturna', icon: '🌙', cost: 5, desc: 'Aumenta la producción mientras estás desconectado del 50% al 90%.' }
+        ];
+
+        // Logros
+        const ACHIEVEMENTS_DEF = [
+            { id: 'ach_first_click', name: 'Primer Bocado', icon: '😋', desc: 'Haz tu primer clic en cualquier fruta.', check: s => s.stats.totalClicks >= 1 },
+            { id: 'ach_500_clicks', name: 'Dedos Relámpago', icon: '⚡', desc: 'Realiza 500 clics manuales.', check: s => s.stats.totalClicks >= 500 },
+            { id: 'ach_10k_fruits', name: 'Cesta Desbordada', icon: '🧺', desc: 'Acumula 10,000 frutas históricas.', check: s => s.stats.lifetimeFruits >= 10000 },
+            { id: 'ach_1m_fruits', name: 'Millonario Frutal', icon: '👑', desc: 'Acumula 1,000,000 frutas históricas.', check: s => s.stats.lifetimeFruits >= 1000000 },
+            { id: 'ach_golden', name: 'Cazador Dorado', icon: '✨', desc: 'Atrapa tu primera Fruta Dorada flotante.', check: s => s.stats.goldenClicks >= 1 },
+            { id: 'ach_smoothie', name: 'Maestro Coctelero', icon: '🍹', desc: 'Prepara 3 batidos en el Laboratorio.', check: s => s.stats.smoothiesCrafted >= 3 },
+            { id: 'ach_social', name: 'Espíritu P2P', icon: '🤝', desc: 'Conéctate con un amigo o activa el Bot Amigo.', check: s => s.stats.hasConnectedP2P },
+            { id: 'ach_challenge', name: 'Trabajo en Equipo', icon: '🎯', desc: 'Completa un Desafío Cooperativo de Sala.', check: s => s.stats.challengesWon >= 1 },
+            { id: 'ach_prestige', name: 'Semilla Estelar', icon: '🌌', desc: 'Realiza tu primera Ascensión Cósmica.', check: s => s.cosmicSeeds >= 1 || Object.keys(s.prestigeTree).length > 0 },
+            { id: 'ach_pet', name: 'Domador Frutal', icon: '🐾', desc: 'Eclosiona tu primera Mascota Cósmica.', check: s => Object.keys(s.pets).length >= 1 }
+        ];
+
+        /* ==========================================================================
+           3. ESTADO DEL JUEGO Y VARIABLES DE SESIÓN
+           ========================================================================== */
+        function getDefaultState() {
+            return {
+                playerName: 'Granjero_' + Math.floor(100 + Math.random() * 900),
+                avatar: '👨‍🌾',
+                soundEnabled: true,
+                fruits: { banana: 0, strawberry: 0, orange: 0, apple: 0 },
+                buildings: {},
+                upgrades: {},
+                smoothiePerm: {}, // { sm_elixir_synergy: 2 }
+                pets: {},         // { pet_monkey: true }
+                activePet: null,
+                prestigeTree: {}, // { pt_starter: true }
+                achievements: {},
+                cosmicSeeds: 0,
+                buyAmount: 1,
+                fruitFilter: 'all',
+                lastSaveTime: Date.now(),
+                stats: {
+                    totalClicks: 0,
+                    lifetimeFruits: 0,
+                    goldenClicks: 0,
+                    smoothiesCrafted: 0,
+                    challengesWon: 0,
+                    hasConnectedP2P: false
+                }
+            };
+        }
+
+        let state = getDefaultState();
+
+        // Variables volátiles en memoria
+        let frenzyCharge = 0;
+        let frenzyActiveTimer = 0;
+        let tempBuffs = {}; // { sm_tropical: remainingSeconds }
+        let activeChallenge = null; // { title, target, current, timeLeft, rewardSeeds }
+        let peer = null;
+        let myPeerId = '';
+        let connections = {};
+        let simBotInterval = null;
+        let simBotActive = false;
+        let currentTab = 'harvest';
+
+        /* ==========================================================================
+           4. CÁLCULOS DE PRODUCCIÓN, COSTOS Y SINERGIAS
+           ========================================================================== */
+        function formatNumber(num) {
+            if (num < 1000) return Math.floor(num).toLocaleString('es-ES');
+            const units = ['K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx'];
+            const order = Math.floor(Math.log10(num) / 3);
+            const unitName = units[order - 1] || 'e' + (order * 3);
+            const val = num / Math.pow(1000, order);
+            return val.toFixed(2) + ' ' + unitName;
+        }
+
+        function formatDecimal(num) {
+            if (num < 10) return num.toFixed(1);
+            return formatNumber(num);
+        }
+
+        function getSynergyMultiplier() {
+            const minFruit = Math.min(state.fruits.banana, state.fruits.strawberry, state.fruits.orange, state.fruits.apple);
+            if (minFruit <= 0) return 1;
+            let baseBonus = Math.log10(minFruit + 1) * 0.16;
+            if (state.upgrades['u_smoothie']) baseBonus *= 2;
+            const permElixir = state.smoothiePerm['sm_elixir_synergy'] || 0;
+            baseBonus *= (1 + permElixir * 0.25);
+            return 1 + baseBonus;
+        }
+
+        function getFrenzyMultiplier() {
+            const maxFrenzyMult = state.upgrades['u_frenzy_core'] ? 3.5 : 2.5;
+            if (frenzyActiveTimer > 0) return maxFrenzyMult;
+            return 1 + (frenzyCharge / 100) * 0.5;
+        }
+
+        function getPrestigeMultiplier() {
+            return 1 + (state.cosmicSeeds * 0.10);
+        }
+
+        function getCoopRoomMultiplier() {
+            const peerCount = Object.keys(connections).length + (simBotActive ? 1 : 0);
+            return 1 + (peerCount * 0.10);
+        }
+
+        function getGlobalBuffMultiplier() {
+            let mult = 1;
+            if (tempBuffs['sm_tropical'] > 0) mult *= 3;
+            const cosmicDew = state.smoothiePerm['sm_cosmic_dew'] || 0;
+            if (cosmicDew > 0) mult *= (1 + cosmicDew * 0.20);
+            if (state.activePet === 'pet_bee') mult *= 1.35;
+            if (state.activePet === 'pet_dragon') mult *= 2.0;
+            if (state.upgrades['u_omega_fruit']) mult *= 3;
+            return mult;
+        }
+
+        function getFruitFps(fruitId) {
+            let base = 0;
+            BUILDINGS_DEF.filter(b => b.fruit === fruitId).forEach(b => {
+                const count = state.buildings[b.id] || 0;
+                let bFps = b.baseFps * count;
+                // Bonos por Tier
+                const tierUpg = UPGRADES_DEF.find(u => u.type === 'tierMult' && u.tier === b.tier);
+                if (tierUpg && state.upgrades[tierUpg.id]) bFps *= tierUpg.value;
+                base += bFps;
+            });
+
+            let mult = getPrestigeMultiplier() * getSynergyMultiplier() * getFrenzyMultiplier() * getCoopRoomMultiplier() * getGlobalBuffMultiplier();
+            if (state.upgrades['u_fertilizer']) mult *= 1.5;
+            if (state.upgrades['u_drone']) mult *= 2;
+
+            // Sinergias cruzadas entre pares de frutas
+            if (state.upgrades['u_cross_bs'] && (fruitId === 'banana' || fruitId === 'strawberry')) mult *= 1.6;
+            if (state.upgrades['u_cross_oa'] && (fruitId === 'orange' || fruitId === 'apple')) mult *= 1.6;
+
+            return base * mult;
+        }
+
+        function getFruitClickPower(fruitId) {
+            const fpsScale = state.upgrades['u_click_echo'] ? 0.17 : 0.05;
+            let base = 1 + (getFruitFps(fruitId) * fpsScale);
+            let mult = getPrestigeMultiplier() * getFrenzyMultiplier() * getGlobalBuffMultiplier();
+            if (state.upgrades['u_gloves']) mult *= 2;
+            if (state.upgrades['u_pruning']) mult *= 3;
+            return Math.max(1, base * mult);
+        }
+
+        // Calcula cuántos edificios puede comprar como máximo (para botón MAX)
+        function getMaxAffordableBuilding(building) {
+            const owned = state.buildings[building.id] || 0;
+            let budget = state.fruits[building.fruit];
+            let count = 0;
+            let totalCost = 0;
+            while (count < 500) {
+                const nextCost = Math.floor(building.baseCost * Math.pow(1.15, owned + count));
+                if (budget >= nextCost) {
+                    budget -= nextCost;
+                    totalCost += nextCost;
+                    count++;
+                } else {
+                    break;
+                }
+            }
+            return { count: Math.max(1, count), cost: count > 0 ? totalCost : Math.floor(building.baseCost * Math.pow(1.15, owned)) };
+        }
+
+        function getBuildingCost(building, amount = 1) {
+            if (amount === 'MAX') {
+                return getMaxAffordableBuilding(building).cost;
+            }
+            const owned = state.buildings[building.id] || 0;
+            let total = 0;
+            for (let i = 0; i < amount; i++) {
+                total += Math.floor(building.baseCost * Math.pow(1.15, owned + i));
+            }
+            return total;
+        }
+
+        /* ==========================================================================
+           5. ACCIONES DEL JUGADOR (CLICS, COMPRAS, BATIDOS, MASCOTAS, PRESTIGIO)
+           ========================================================================== */
+        function clickFruit(fruitId, event, isAutoPet = false) {
+            const gain = getFruitClickPower(fruitId);
+            state.fruits[fruitId] += gain;
+            state.stats.lifetimeFruits += gain;
+            if (!isAutoPet) {
+                state.stats.totalClicks++;
+                playSound('click');
+                addFrenzyCharge(1.2);
+                spawnFloatingText(event, `+${formatDecimal(gain)} ${FRUITS[fruitId].emoji}`, fruitId);
+            }
+            contributeToChallenge(gain);
+            updateUI();
+        }
+
+        function spawnFloatingText(event, text, fruitId) {
+            const el = document.createElement('div');
+            el.className = 'floating-text text-lg sm:text-xl';
+            const colors = { banana: 'text-yellow-600', strawberry: 'text-rose-600', orange: 'text-orange-600', apple: 'text-red-600' };
+            el.classList.add(colors[fruitId] || 'text-amber-500');
+            el.textContent = text;
+
+            let x = window.innerWidth / 2;
+            let y = window.innerHeight / 2;
+            if (event && (event.clientX || (event.touches && event.touches[0]))) {
+                x = event.clientX || event.touches[0].clientX;
+                y = event.clientY || event.touches[0].clientY;
+            }
+            x += (Math.random() - 0.5) * 44;
+            el.style.left = `${x}px`;
+            el.style.top = `${y - 15}px`;
+
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 900);
+        }
+
+        function setBuyAmount(amt) {
+            state.buyAmount = amt;
+            document.querySelectorAll('.buy-amt-btn').forEach(btn => {
+                btn.classList.remove('bg-white', 'text-slate-800', 'shadow');
+                btn.classList.add('text-slate-600');
+            });
+            const active = document.getElementById(`buy-amt-${amt}`);
+            if (active) {
+                active.classList.add('bg-white', 'text-slate-800', 'shadow');
+                active.classList.remove('text-slate-600');
+            }
+            renderShop();
+        }
+
+        function setFruitFilter(filter) {
+            state.fruitFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('bg-slate-800', 'text-white');
+                btn.classList.add('text-slate-600');
+            });
+            const active = document.getElementById(`filter-${filter}`);
+            if (active) {
+                active.classList.add('bg-slate-800', 'text-white');
+                active.classList.remove('text-slate-600');
+            }
+            renderShop();
+        }
+
+        function buyBuilding(buildingId) {
+            const b = BUILDINGS_DEF.find(item => item.id === buildingId);
+            if (!b) return;
+            let qty = state.buyAmount;
+            let cost = 0;
+
+            if (qty === 'MAX') {
+                const maxData = getMaxAffordableBuilding(b);
+                qty = maxData.count;
+                cost = maxData.cost;
+            } else {
+                cost = getBuildingCost(b, qty);
+            }
+
+            if (state.fruits[b.fruit] >= cost && qty > 0) {
+                state.fruits[b.fruit] -= cost;
+                state.buildings[b.id] = (state.buildings[b.id] || 0) + qty;
+                playSound('buy');
+                renderShop();
+                updateUI();
+            }
+        }
+
+        function buyUpgrade(upgradeId) {
+            const u = UPGRADES_DEF.find(item => item.id === upgradeId);
+            if (!u || state.upgrades[u.id]) return;
+            if (state.fruits[u.costFruit] >= u.cost) {
+                state.fruits[u.costFruit] -= u.cost;
+                state.upgrades[u.id] = true;
+                playSound('buy');
+                showToast(`✨ Mejora desbloqueada: ${u.name}`, 'success');
+                renderShop();
+                updateUI();
+            }
+        }
+
+        // Laboratorio de Batidos
+        function craftSmoothie(smoothieId, shareWithRoom = false) {
+            const sm = SMOOTHIES_DEF.find(s => s.id === smoothieId);
+            if (!sm) return;
+
+            if (sm.type === 'perm') {
+                const currentStacks = state.smoothiePerm[sm.id] || 0;
+                if (currentStacks >= sm.maxStacks) return;
+            }
+
+            // Verificar costes de las 4 frutas
+            for (const fId of Object.keys(sm.costs)) {
+                if (state.fruits[fId] < sm.costs[fId]) {
+                    showToast(`Faltan ${FRUITS[fId].plural} para preparar este batido.`, 'warning');
+                    return;
+                }
+            }
+
+            // Descontar ingredientes
+            for (const fId of Object.keys(sm.costs)) {
+                state.fruits[fId] -= sm.costs[fId];
+            }
+
+            state.stats.smoothiesCrafted++;
+            playSound('fanfare');
+            applySmoothieEffect(sm, state.playerName);
+
+            if (shareWithRoom && sm.shareable) {
+                broadcastP2P({ type: 'smoothie_share', sender: state.playerName, smoothieId: sm.id });
+                appendChatMessage('Laboratorio', `🍹 ${state.playerName} invitó a toda la sala a un ${sm.name}!`, true);
+                showToast(`🍹 ¡Serviste ${sm.name} a toda la sala P2P!`, 'success');
+            }
+
+            renderLab();
+            updateUI();
+        }
+
+        function applySmoothieEffect(sm, senderName) {
+            if (sm.id === 'sm_tropical') {
+                tempBuffs['sm_tropical'] = (tempBuffs['sm_tropical'] || 0) + sm.duration;
+                showToast(`🍹 ¡${sm.name} activo (x3 producción por ${sm.duration}s)!`, 'success');
+            } else if (sm.id === 'sm_golden') {
+                tempBuffs['sm_golden'] = (tempBuffs['sm_golden'] || 0) + sm.duration;
+                spawnGoldenFruit();
+                showToast(`✨ ¡${sm.name}! Fruta Dorada invocada.`, 'frenzy');
+            } else if (sm.id === 'sm_frenzy_shot') {
+                addFrenzyCharge(100);
+            } else if (sm.type === 'perm') {
+                state.smoothiePerm[sm.id] = (state.smoothiePerm[sm.id] || 0) + 1;
+                showToast(`🧪 ¡${sm.name} absorbido permanentemente!`, 'success');
+            }
+        }
+
+        // Mascotas y Árbol de Prestigio Cósmico
+        function unlockOrEquipPet(petId) {
+            const pet = PETS_DEF.find(p => p.id === petId);
+            if (!pet) return;
+
+            if (state.pets[petId]) {
+                state.activePet = (state.activePet === petId) ? null : petId;
+                playSound('click');
+                renderCosmicTab();
+                updateUI();
+                return;
+            }
+
+            if (state.cosmicSeeds >= pet.cost) {
+                state.cosmicSeeds -= pet.cost;
+                state.pets[petId] = true;
+                state.activePet = petId;
+                playSound('fanfare');
+                showToast(`🐾 ¡Eclosionaste a ${pet.name}!`, 'success');
+                renderCosmicTab();
+                updateUI();
+            } else {
+                showToast(`Necesitas ${pet.cost} Semillas Cósmicas.`, 'warning');
+            }
+        }
+
+        function buyPrestigeNode(nodeId) {
+            const node = PRESTIGE_TREE_DEF.find(n => n.id === nodeId);
+            if (!node || state.prestigeTree[nodeId]) return;
+            if (state.cosmicSeeds >= node.cost) {
+                state.cosmicSeeds -= node.cost;
+                state.prestigeTree[nodeId] = true;
+                playSound('fanfare');
+                showToast(`🌳 Sabiduría Cósmica adquirida: ${node.name}`, 'success');
+                if (nodeId === 'pt_starter') {
+                    ['b_t1', 's_t1', 'o_t1', 'a_t1'].forEach(id => {
+                        state.buildings[id] = Math.max(state.buildings[id] || 0, 5);
+                    });
+                }
+                renderCosmicTab();
+                updateUI();
+            } else {
+                showToast(`Necesitas ${node.cost} Semillas Cósmicas.`, 'warning');
+            }
+        }
+
+        // Frenesí Cooperativo
+        function getFrenzyDuration() {
+            return state.prestigeTree['pt_frenzy_time'] ? 35 : 20;
+        }
+
+        function addFrenzyCharge(amount) {
+            if (frenzyActiveTimer > 0) return;
+            frenzyCharge = Math.min(100, frenzyCharge + amount);
+            if (frenzyCharge >= 100) {
+                frenzyActiveTimer = getFrenzyDuration();
+                frenzyCharge = 100;
+                playSound('fanfare');
+                showToast(`🔥 ¡FRENESÍ COOPERATIVO ACTIVADO (${frenzyActiveTimer}s)!`, 'frenzy');
+                broadcastP2P({ type: 'frenzy_trigger', sender: state.playerName });
+            }
+        }
+
+        function triggerCoopPulse() {
+            addFrenzyCharge(15);
+            playSound('click');
+            broadcastP2P({ type: 'frenzy_pulse', sender: state.playerName, amount: 15 });
+            showToast('⚡ ¡Enviaste +15% de energía de Frenesí a toda la sala!', 'info');
+            updateUI();
+        }
+
+        // Prestigio (Ascensión)
+        function getClaimableCosmicSeeds() {
+            if (state.stats.lifetimeFruits < 10000) return 0;
+            const totalEarnedEver = state.cosmicSeeds + Object.keys(state.pets).reduce((a, id) => a + (PETS_DEF.find(p => p.id === id)?.cost || 0), 0) + Object.keys(state.prestigeTree).reduce((a, id) => a + (PRESTIGE_TREE_DEF.find(n => n.id === id)?.cost || 0), 0);
+            const potential = Math.floor(Math.sqrt(state.stats.lifetimeFruits / 2500));
+            return Math.max(0, potential - totalEarnedEver);
+        }
+
+        function confirmPrestige() {
+            const claimable = getClaimableCosmicSeeds();
+            if (claimable <= 0) return;
+            openModal(
+                '🌌 Ascensión Cósmica',
+                `¿Reiniciar tus frutas, edificios y mejoras normales para ganar +${claimable} Semillas Cósmicas?\n(Conservarás tus Mascotas, Árbol Cósmico, Elixires Permanentes y Logros)`,
+                false,
+                () => {
+                    state.cosmicSeeds += claimable;
+                    state.fruits = { banana: 0, strawberry: 0, orange: 0, apple: 0 };
+                    state.buildings = {};
+                    state.upgrades = {};
+                    if (state.prestigeTree['pt_starter']) {
+                        ['b_t1', 's_t1', 'o_t1', 'a_t1'].forEach(id => { state.buildings[id] = 5; });
+                    }
+                    frenzyCharge = 0;
+                    frenzyActiveTimer = 0;
+                    tempBuffs = {};
+                    playSound('fanfare');
+                    saveGame(false);
+                    renderShop();
+                    renderCosmicTab();
+                    updateUI();
+                    showToast(`🌌 ¡Ascendiste! Ganaste +${claimable} Semillas Cósmicas.`, 'success');
+                }
+            );
+        }
+
+        /* ==========================================================================
+           6. EVENTOS ALEATORIOS: FRUTAS DORADAS Y DESAFÍOS COOPERATIVOS P2P
+           ========================================================================== */
+        function spawnGoldenFruit() {
+            const fruitKeys = Object.keys(FRUITS);
+            const randomFruit = FRUITS[fruitKeys[Math.floor(Math.random() * fruitKeys.length)]];
+
+            const el = document.createElement('div');
+            el.className = 'golden-fruit flex flex-col items-center justify-center bg-gradient-to-tr from-amber-300 via-yellow-200 to-amber-400 border-4 border-white rounded-full w-20 h-20 shadow-2xl';
+            el.innerHTML = `<span class="text-4xl">${randomFruit.emoji}</span><span class="text-[9px] font-extrabold text-amber-950 uppercase tracking-tighter">¡DORADA!</span>`;
+
+            const maxX = Math.max(40, window.innerWidth - 110);
+            const maxY = Math.max(80, window.innerHeight - 130);
+            el.style.left = `${Math.floor(20 + Math.random() * maxX)}px`;
+            el.style.top = `${Math.floor(70 + Math.random() * maxY)}px`;
+
+            let collected = false;
+            const collectAction = () => {
+                if (collected) return;
+                collected = true;
+                el.remove();
+                state.stats.goldenClicks++;
+                playSound('golden');
+
+                const totalFps = getFruitFps('banana') + getFruitFps('strawberry') + getFruitFps('orange') + getFruitFps('apple');
+                let rewardMult = state.upgrades['u_golden_magnet'] ? 1.5 : 1.0;
+                if (state.activePet === 'pet_hummingbird') rewardMult *= 2.0;
+
+                const burst = Math.max(50, Math.floor((totalFps * 25 + 100) * rewardMult));
+                state.fruits[randomFruit.id] += burst;
+                state.stats.lifetimeFruits += burst;
+                addFrenzyCharge(30);
+                contributeToChallenge(burst);
+
+                showToast(`✨ ¡Fruta Dorada atrapada! +${formatNumber(burst)} ${randomFruit.emoji} y +30% Frenesí`, 'frenzy');
+                broadcastP2P({ type: 'golden_found', sender: state.playerName, fruit: randomFruit.id, amount: Math.floor(burst * 0.25) });
+                updateUI();
+            };
+
+            el.onclick = collectAction;
+            document.body.appendChild(el);
+
+            // Si tiene equipado el Colibrí Cítrico, la recoge automáticamente a los 3 segundos
+            if (state.activePet === 'pet_hummingbird') {
+                setTimeout(() => { if (!collected) collectAction(); }, 3000);
+            }
+
+            // Desaparece tras 12 segundos si nadie la toca
+            setTimeout(() => { if (!collected) el.remove(); }, 12000);
+        }
+
+        // Desafíos Cooperativos P2P
+        function startCoopChallenge(incomingChallenge = null) {
+            if (activeChallenge) {
+                showToast('Ya hay un Desafío Cooperativo en curso.', 'warning');
+                return;
+            }
+
+            if (incomingChallenge) {
+                activeChallenge = incomingChallenge;
+            } else {
+                const currentFps = Math.max(10, getFruitFps('banana') + getFruitFps('strawberry') + getFruitFps('orange') + getFruitFps('apple'));
+                const target = Math.floor(currentFps * 28 + 250);
+                activeChallenge = {
+                    title: '¡Cosecha Relámpago Cooperativa!',
+                    target: target,
+                    current: 0,
+                    timeLeft: 30,
+                    rewardSeeds: 1
+                };
+                broadcastP2P({ type: 'challenge_start', sender: state.playerName, challenge: activeChallenge });
+                appendChatMessage('Desafío', `🎯 ${state.playerName} inició un Desafío Cooperativo: ¡${formatNumber(target)} frutas en 30s!`, true);
+            }
+
+            playSound('fanfare');
+            document.getElementById('coop-challenge-banner').classList.remove('hidden');
+            updateChallengeUI();
+        }
+
+        function contributeToChallenge(amount, fromRemote = false) {
+            if (!activeChallenge || amount <= 0) return;
+            activeChallenge.current += amount;
+
+            if (!fromRemote && Object.keys(connections).length > 0) {
+                // Enviar progreso acumulado periódicamente o directo
+                challengeSyncBuffer += amount;
+            }
+
+            if (activeChallenge.current >= activeChallenge.target) {
+                completeCoopChallenge();
+            } else {
+                updateChallengeUI();
+            }
+        }
+
+        function completeCoopChallenge() {
+            if (!activeChallenge) return;
+            const seedsWon = activeChallenge.rewardSeeds || 1;
+            activeChallenge = null;
+            document.getElementById('coop-challenge-banner').classList.add('hidden');
+
+            state.cosmicSeeds += seedsWon;
+            state.stats.challengesWon++;
+            frenzyActiveTimer = getFrenzyDuration();
+            frenzyCharge = 100;
+            playSound('fanfare');
+
+            showToast(`🏆 ¡DESAFÍO SUPERADO! +${seedsWon} Semilla Cósmica y Frenesí al máximo.`, 'frenzy');
+            appendChatMessage('Desafío', `🏆 ¡Equipo victorioso! Todos ganan +${seedsWon} 🌌 y Frenesí máximo.`, true);
+            updateUI();
+        }
+
+        function updateChallengeUI() {
+            if (!activeChallenge) return;
+            const pct = Math.min(100, (activeChallenge.current / activeChallenge.target) * 100);
+            document.getElementById('challenge-timer').textContent = `${Math.ceil(activeChallenge.timeLeft)}s`;
+            document.getElementById('challenge-progress-text').textContent = `${formatNumber(activeChallenge.current)} / ${formatNumber(activeChallenge.target)} frutas`;
+            document.getElementById('challenge-progress-bar').style.width = `${pct}%`;
+        }
+
+        /* ==========================================================================
+           7. MULTIJUGADOR P2P CON PEERJS + BOT AMIGO COOPERATIVO
+           ========================================================================== */
+        let challengeSyncBuffer = 0;
+
+        function initPeerJS() {
+            if (typeof Peer === 'undefined') {
+                document.getElementById('my-peer-id').value = 'PeerJS no disponible offline';
+                return;
+            }
+            try {
+                peer = new Peer();
+                peer.on('open', (id) => {
+                    myPeerId = id;
+                    document.getElementById('my-peer-id').value = id;
+                    updatePeerStatusUI();
+                });
+
+                peer.on('connection', (conn) => setupConnection(conn));
+
+                peer.on('error', (err) => {
+                    console.warn('PeerJS aviso:', err.type);
+                });
+            } catch (e) {
+                console.error('Error PeerJS:', e);
+            }
+        }
+
+        function connectToPeer() {
+            const targetId = document.getElementById('connect-peer-id').value.trim();
+            if (!targetId) return showToast('Introduce un código de amigo válido.', 'warning');
+            if (targetId === myPeerId) return showToast('No puedes conectarte a tu propio código.', 'warning');
+            if (connections[targetId]) return showToast('Ya estás conectado con este jugador.', 'info');
+            if (!peer) return showToast('La red P2P aún se está inicializando.', 'warning');
+
+            const conn = peer.connect(targetId, { reliable: true });
+            setupConnection(conn);
+            document.getElementById('connect-peer-id').value = '';
+        }
+
+        function setupConnection(conn) {
+            conn.on('open', () => {
+                connections[conn.peer] = {
+                    conn: conn,
+                    data: {
+                        name: 'Amigo_' + conn.peer.slice(0, 4),
+                        avatar: '👩‍🌾',
+                        fruits: { banana: 0, strawberry: 0, orange: 0, apple: 0 },
+                        totalFps: 0
+                    }
+                };
+                state.stats.hasConnectedP2P = true;
+                playSound('fanfare');
+                updatePeerStatusUI();
+                appendChatMessage('Sistema', `🟢 ¡Conectado con ${conn.peer.slice(0, 6)}! Bono cooperativo +10%.`, true);
+                showToast('🤝 ¡Nuevo jugador unido a tu sala P2P!', 'success');
+                sendSyncPacket();
+            });
+
+            conn.on('data', (msg) => handleIncomingP2PData(conn.peer, msg));
+
+            conn.on('close', () => {
+                const name = connections[conn.peer]?.data?.name || conn.peer.slice(0, 6);
+                delete connections[conn.peer];
+                updatePeerStatusUI();
+                appendChatMessage('Sistema', `🔴 ${name} salió de la sala.`, true);
+            });
+        }
+
+        function handleIncomingP2PData(peerId, msg) {
+            if (!msg || !msg.type) return;
+
+            if (msg.type === 'sync') {
+                if (connections[peerId]) {
+                    connections[peerId].data = {
+                        name: msg.name || 'Jugador',
+                        avatar: msg.avatar || '👨‍🌾',
+                        fruits: msg.fruits || { banana: 0, strawberry: 0, orange: 0, apple: 0 },
+                        totalFps: msg.totalFps || 0
+                    };
+                    renderPeersList();
+                }
+            } else if (msg.type === 'gift') {
+                const fruit = FRUITS[msg.fruit];
+                if (fruit && msg.amount > 0) {
+                    const mult = state.prestigeTree['pt_coop_gift'] ? 1.5 : 1.0;
+                    const finalAmt = Math.floor(msg.amount * mult);
+                    state.fruits[msg.fruit] += finalAmt;
+                    state.stats.lifetimeFruits += finalAmt;
+                    addFrenzyCharge(20);
+                    playSound('fanfare');
+                    showToast(`🎁 ¡${msg.sender} te regaló ${formatNumber(finalAmt)} ${fruit.emoji}!`, 'success');
+                    appendChatMessage('Regalo', `🎁 ${msg.sender} regaló ${formatNumber(finalAmt)} ${fruit.plural} a la sala.`, true);
+                    updateUI();
+                }
+            } else if (msg.type === 'smoothie_share') {
+                const sm = SMOOTHIES_DEF.find(s => s.id === msg.smoothieId);
+                if (sm) {
+                    playSound('fanfare');
+                    applySmoothieEffect(sm, msg.sender);
+                    appendChatMessage('Laboratorio', `🍹 ¡${msg.sender} compartió ${sm.name} contigo!`, true);
+                }
+            } else if (msg.type === 'golden_found') {
+                const fruit = FRUITS[msg.fruit];
+                if (fruit && msg.amount > 0) {
+                    state.fruits[msg.fruit] += msg.amount;
+                    showToast(`✨ ¡${msg.sender} atrapó una Fruta Dorada y compartió +${formatNumber(msg.amount)} ${fruit.emoji}!`, 'info');
+                }
+            } else if (msg.type === 'challenge_start') {
+                if (!activeChallenge && msg.challenge) {
+                    startCoopChallenge(msg.challenge);
+                }
+            } else if (msg.type === 'challenge_progress') {
+                contributeToChallenge(msg.amount || 0, true);
+            } else if (msg.type === 'reaction') {
+                spawnFloatingReactionBubble(msg.emoji, msg.sender, msg.text);
+                appendChatMessage(msg.sender, `${msg.emoji} ${msg.text}`, false);
+            } else if (msg.type === 'chat') {
+                appendChatMessage(msg.sender, msg.text, false);
+                if (currentTab !== 'multiplayer') {
+                    document.getElementById('unread-badge').classList.remove('hidden');
+                }
+            } else if (msg.type === 'frenzy_pulse') {
+                addFrenzyCharge(msg.amount || 15);
+                showToast(`⚡ ¡${msg.sender} impulsó el Frenesí Cooperativo!`, 'info');
+            } else if (msg.type === 'frenzy_trigger') {
+                if (frenzyActiveTimer <= 0) {
+                    frenzyActiveTimer = getFrenzyDuration();
+                    frenzyCharge = 100;
+                    playSound('fanfare');
+                    showToast(`🔥 ¡${msg.sender} activó el FRENESÍ Cooperativo!`, 'frenzy');
+                }
+            }
+        }
+
+        function broadcastP2P(payload) {
+            Object.values(connections).forEach(entry => {
+                if (entry.conn && entry.conn.open) entry.conn.send(payload);
+            });
+        }
+
+        function sendSyncPacket() {
+            const totalFps = getFruitFps('banana') + getFruitFps('strawberry') + getFruitFps('orange') + getFruitFps('apple');
+            broadcastP2P({
+                type: 'sync',
+                name: state.playerName,
+                avatar: state.avatar,
+                fruits: state.fruits,
+                totalFps: totalFps
+            });
+            if (challengeSyncBuffer > 0 && activeChallenge) {
+                broadcastP2P({ type: 'challenge_progress', amount: challengeSyncBuffer });
+                challengeSyncBuffer = 0;
+            }
+        }
+
+        function sendGiftToRoom(fruitId) {
+            const totalPeers = Object.keys(connections).length + (simBotActive ? 1 : 0);
+            if (totalPeers === 0) return showToast('Conecta con un amigo o activa el Bot Amigo para enviar regalos.', 'warning');
+
+            const giftAmount = Math.floor(state.fruits[fruitId] * 0.10);
+            if (giftAmount < 1) return showToast(`Necesitas al menos 10 ${FRUITS[fruitId].plural} para regalar.`, 'warning');
+
+            state.fruits[fruitId] -= giftAmount;
+            addFrenzyCharge(20);
+            playSound('buy');
+
+            broadcastP2P({ type: 'gift', sender: state.playerName, fruit: fruitId, amount: giftAmount });
+
+            if (simBotActive) {
+                setTimeout(() => {
+                    const keys = Object.keys(FRUITS);
+                    const rFruit = keys[Math.floor(Math.random() * keys.length)];
+                    const mult = state.prestigeTree['pt_coop_gift'] ? 1.5 : 1.0;
+                    const ret = Math.max(10, Math.floor(giftAmount * 1.15 * mult));
+                    state.fruits[rFruit] += ret;
+                    state.stats.lifetimeFruits += ret;
+                    playSound('fanfare');
+                    appendChatMessage('🤖 Bot_Frutero', `¡Gracias! Aquí tienes ${formatNumber(ret)} ${FRUITS[rFruit].emoji} de vuelta.`, false);
+                    showToast(`🎁 Bot_Frutero te envió ${formatNumber(ret)} ${FRUITS[rFruit].emoji}`, 'success');
+                    updateUI();
+                }, 1600);
+            }
+
+            appendChatMessage('Tú', `🎁 Regalaste ${formatNumber(giftAmount)} ${FRUITS[fruitId].emoji} a la sala (+20% Frenesí).`, true);
+            updateUI();
+        }
+
+        // Bot Amigo Cooperativo Mejorado
+        let simBotData = {
+            name: 'Bot_Frutero',
+            avatar: '🤖',
+            fruits: { banana: 250, strawberry: 210, orange: 230, apple: 190 },
+            totalFps: 18.5
+        };
+
+        function toggleSimulatedFriend() {
+            simBotActive = !simBotActive;
+            const btnText = document.getElementById('sim-bot-text');
+            if (simBotActive) {
+                state.stats.hasConnectedP2P = true;
+                btnText.textContent = 'Desconectar Bot Amigo';
+                playSound('fanfare');
+                appendChatMessage('Sistema', '🤖 Bot_Frutero se unió a la sala (+10% producción).', true);
+                showToast('🤖 Bot_Frutero conectado. ¡Participará en desafíos y regalos!', 'success');
+
+                simBotInterval = setInterval(() => {
+                    const gain = simBotData.totalFps * 2;
+                    simBotData.fruits.banana += Math.floor(gain * 0.3);
+                    simBotData.fruits.strawberry += Math.floor(gain * 0.25);
+                    simBotData.fruits.orange += Math.floor(gain * 0.25);
+                    simBotData.fruits.apple += Math.floor(gain * 0.2);
+                    simBotData.totalFps += 0.6;
+
+                    if (activeChallenge) {
+                        contributeToChallenge(Math.floor(activeChallenge.target * 0.08), true);
+                    }
+                    if (Math.random() < 0.18) {
+                        addFrenzyCharge(6);
+                    }
+                    renderPeersList();
+                }, 2000);
+            } else {
+                clearInterval(simBotInterval);
+                btnText.textContent = 'Añadir Bot Amigo Cooperativo';
+                appendChatMessage('Sistema', '🤖 Bot_Frutero salió de la sala.', true);
+            }
+            updatePeerStatusUI();
+        }
+
+        // Chat y Reacciones Flotantes
+        function sendChatMessage(e) {
+            e.preventDefault();
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if (!text) return;
+            appendChatMessage(`${state.avatar} ${state.playerName}`, text, false);
+            broadcastP2P({ type: 'chat', sender: `${state.avatar} ${state.playerName}`, text: text });
+            input.value = '';
+        }
+
+        function sendFloatingReaction(emoji, text) {
+            playSound('click');
+            spawnFloatingReactionBubble(emoji, state.playerName, text);
+            appendChatMessage(`${state.avatar} ${state.playerName}`, `${emoji} ${text}`, false);
+            broadcastP2P({ type: 'reaction', sender: `${state.avatar} ${state.playerName}`, emoji, text });
+            addFrenzyCharge(3);
+        }
+
+        function spawnFloatingReactionBubble(emoji, sender, text) {
+            const div = document.createElement('div');
+            div.className = 'p2p-reaction-bubble bg-white/95 border-2 border-amber-300 px-4 py-2 rounded-3xl shadow-2xl flex items-center gap-2';
+            div.innerHTML = `<span class="text-3xl">${emoji}</span><div class="text-xs"><strong class="block text-slate-800">${escapeHtml(sender)}</strong><span class="text-slate-600">${escapeHtml(text)}</span></div>`;
+            document.body.appendChild(div);
+            setTimeout(() => div.remove(), 2600);
+        }
+
+        function appendChatMessage(sender, text, isSystem) {
+            const box = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            if (isSystem) {
+                div.className = 'bg-emerald-50 text-emerald-800 px-2.5 py-1.5 rounded-xl border border-emerald-200 font-medium';
+                div.textContent = text;
+            } else {
+                div.className = 'bg-white px-2.5 py-1.5 rounded-xl border border-slate-200 shadow-sm';
+                div.innerHTML = `<strong class="text-slate-800">${escapeHtml(sender)}:</strong> <span class="text-slate-600">${escapeHtml(text)}</span>`;
+            }
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function setAvatar(emoji) {
+            state.avatar = emoji;
+            playSound('click');
+            saveGame(false);
+            sendSyncPacket();
+            renderPeersList();
+            showToast(`Avatar cambiado a ${emoji}`, 'info');
+        }
+
+        function savePlayerName() {
+            const val = document.getElementById('player-name-input').value.trim();
+            if (val) {
+                state.playerName = val;
+                saveGame(false);
+                sendSyncPacket();
+                renderPeersList();
+                showToast(`Apodo guardado: ${val}`, 'success');
+            }
+        }
+
+        function copyPeerId() {
+            const input = document.getElementById('my-peer-id');
+            input.select();
+            document.execCommand('copy');
+            showToast('📋 Código P2P copiado al portapapeles', 'success');
+        }
+
+        /* ==========================================================================
+           8. RENDERIZADO DE PESTAÑAS Y COMPONENTES
+           ========================================================================== */
+        function switchTab(tabName) {
+            currentTab = tabName;
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('bg-amber-500', 'text-white', 'shadow');
+                btn.classList.add('text-slate-600', 'hover:bg-slate-100');
+            });
+            const activeBtn = document.getElementById(`tab-btn-${tabName}`);
+            activeBtn.classList.add('bg-amber-500', 'text-white', 'shadow');
+            activeBtn.classList.remove('text-slate-600', 'hover:bg-slate-100');
+
+            if (tabName === 'upgrades') renderShop();
+            if (tabName === 'lab') renderLab();
+            if (tabName === 'multiplayer') {
+                document.getElementById('unread-badge').classList.add('hidden');
+                renderPeersList();
+            }
+            if (tabName === 'cosmic') renderCosmicTab();
+        }
+
+        function renderShop() {
+            const hideBought = document.getElementById('hide-bought-upgrades')?.checked;
+            const upgContainer = document.getElementById('special-upgrades-list');
+            upgContainer.innerHTML = '';
+
+            const ownedUpgTotal = Object.keys(state.upgrades).length;
+            document.getElementById('upgrades-owned-count').textContent = `${ownedUpgTotal}/${UPGRADES_DEF.length}`;
+
+            UPGRADES_DEF.forEach(u => {
+                const owned = !!state.upgrades[u.id];
+                if (hideBought && owned) return;
+
+                const canAfford = !owned && state.fruits[u.costFruit] >= u.cost;
+                const fruitObj = FRUITS[u.costFruit];
+
+                const card = document.createElement('div');
+                card.className = `p-3.5 rounded-2xl border-2 transition flex flex-col justify-between ${
+                    owned ? 'bg-emerald-50/70 border-emerald-300 opacity-75' :
+                    canAfford ? 'bg-white border-amber-400 shadow-md' : 'bg-white/75 border-slate-200'
+                }`;
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-2xl">${u.icon}</span>
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${owned ? 'bg-emerald-200 text-emerald-900' : 'bg-slate-100 text-slate-700'}">
+                                ${owned ? '✓ Adquirida' : `${formatNumber(u.cost)} ${fruitObj.emoji}`}
+                            </span>
+                        </div>
+                        <h3 class="font-bold text-slate-800 text-xs sm:text-sm">${u.name}</h3>
+                        <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">${u.desc}</p>
+                    </div>
+                    <button onclick="buyUpgrade('${u.id}')" ${owned || !canAfford ? 'disabled' : ''} class="mt-2.5 w-full py-1.5 rounded-xl font-bold text-xs transition ${
+                        owned ? 'bg-emerald-200 text-emerald-800 cursor-default' :
+                        canAfford ? 'bg-amber-500 hover:bg-amber-600 text-white shadow active:scale-95' :
+                        'bg-slate-200 text-slate-400 cursor-not-allowed'
+                    }">
+                        ${owned ? 'Activada' : 'Comprar'}
+                    </button>
+                `;
+                upgContainer.appendChild(card);
+            });
+
+            // Edificios filtrados
+            const bldContainer = document.getElementById('buildings-list');
+            bldContainer.innerHTML = '';
+            const filtered = BUILDINGS_DEF.filter(b => state.fruitFilter === 'all' || b.fruit === state.fruitFilter);
+
+            filtered.forEach(b => {
+                const owned = state.buildings[b.id] || 0;
+                let displayQty = state.buyAmount;
+                let cost = 0;
+
+                if (state.buyAmount === 'MAX') {
+                    const maxInfo = getMaxAffordableBuilding(b);
+                    displayQty = maxInfo.count;
+                    cost = maxInfo.cost;
+                } else {
+                    cost = getBuildingCost(b, displayQty);
+                }
+
+                const canAfford = state.fruits[b.fruit] >= cost;
+                const fruitObj = FRUITS[b.fruit];
+                const themeMap = {
+                    banana: 'border-yellow-300 bg-yellow-50/60',
+                    strawberry: 'border-rose-300 bg-rose-50/60',
+                    orange: 'border-orange-300 bg-orange-50/60',
+                    apple: 'border-red-300 bg-red-50/60'
+                };
+
+                const card = document.createElement('div');
+                card.className = `p-3.5 rounded-2xl border-2 ${themeMap[b.fruit]} flex items-center justify-between gap-3 shadow-sm`;
+                card.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-2xl bg-white shadow-sm flex items-center justify-center text-2xl shrink-0">
+                            ${b.icon}
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-800 text-white">T${b.tier}</span>
+                                <h3 class="font-bold text-slate-800 text-xs sm:text-sm">${b.name}</h3>
+                                <span class="bg-white text-slate-700 text-xs font-extrabold px-2 py-0.5 rounded-lg border border-slate-200">x${owned}</span>
+                            </div>
+                            <p class="text-[11px] text-slate-500 mt-0.5">${b.desc}</p>
+                            <p class="text-xs font-bold text-emerald-700 mt-0.5">+${formatDecimal(b.baseFps * displayQty)} ${fruitObj.emoji}/s base</p>
+                        </div>
+                    </div>
+                    <button onclick="buyBuilding('${b.id}')" ${!canAfford ? 'disabled' : ''} class="px-3 py-2 rounded-xl font-bold text-xs shrink-0 transition flex flex-col items-center ${
+                        canAfford ? 'bg-slate-900 hover:bg-slate-800 text-white shadow-md active:scale-95' : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                    }">
+                        <span>+ ${displayQty}</span>
+                        <span class="text-[11px] mt-0.5">${formatNumber(cost)} ${fruitObj.emoji}</span>
+                    </button>
+                `;
+                bldContainer.appendChild(card);
+            });
+        }
+
+        function renderLab() {
+            const grid = document.getElementById('smoothies-grid');
+            grid.innerHTML = '';
+
+            SMOOTHIES_DEF.forEach(sm => {
+                let canCraft = true;
+                for (const fId of Object.keys(sm.costs)) {
+                    if (state.fruits[fId] < sm.costs[fId]) canCraft = false;
+                }
+
+                const stacks = state.smoothiePerm[sm.id] || 0;
+                const maxed = sm.type === 'perm' && stacks >= sm.maxStacks;
+
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-3xl p-5 border-2 border-slate-200 shadow-sm flex flex-col justify-between space-y-3';
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-3xl">${sm.icon}</span>
+                            <span class="text-xs font-bold px-2.5 py-1 rounded-full ${
+                                sm.type === 'perm' ? 'bg-purple-100 text-purple-800' : 'bg-teal-100 text-teal-800'
+                            }">
+                                ${sm.type === 'perm' ? `Permanente (${stacks}/${sm.maxStacks})` : sm.type === 'temp' ? `Activo ${sm.duration}s` : 'Efecto Instantáneo'}
+                            </span>
+                        </div>
+                        <h3 class="font-bold text-base text-slate-800">${sm.name}</h3>
+                        <p class="text-xs text-slate-600 mt-1">${sm.desc}</p>
+                        
+                        <div class="grid grid-cols-2 gap-1.5 mt-3 bg-slate-50 p-2.5 rounded-2xl border border-slate-200/80 text-xs font-bold">
+                            <span class="${state.fruits.banana >= sm.costs.banana ? 'text-yellow-800' : 'text-rose-500'}">🍌 ${formatNumber(sm.costs.banana)}</span>
+                            <span class="${state.fruits.strawberry >= sm.costs.strawberry ? 'text-rose-800' : 'text-rose-500'}">🍓 ${formatNumber(sm.costs.strawberry)}</span>
+                            <span class="${state.fruits.orange >= sm.costs.orange ? 'text-orange-800' : 'text-rose-500'}">🍊 ${formatNumber(sm.costs.orange)}</span>
+                            <span class="${state.fruits.apple >= sm.costs.apple ? 'text-red-800' : 'text-rose-500'}">🍎 ${formatNumber(sm.costs.apple)}</span>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col gap-1.5 pt-1">
+                        <button onclick="craftSmoothie('${sm.id}', false)" ${!canCraft || maxed ? 'disabled' : ''} class="w-full py-2.5 rounded-xl font-bold text-xs transition ${
+                            maxed ? 'bg-purple-200 text-purple-800 cursor-default' :
+                            canCraft ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow active:scale-95' :
+                            'bg-slate-200 text-slate-400 cursor-not-allowed'
+                        }">
+                            ${maxed ? 'Nivel Máximo Alcanzado' : '🧪 Preparar para Mí'}
+                        </button>
+                        ${sm.shareable ? `
+                            <button onclick="craftSmoothie('${sm.id}', true)" ${!canCraft ? 'disabled' : ''} class="w-full py-2 rounded-xl font-bold text-xs transition ${
+                                canCraft ? 'bg-indigo-100 hover:bg-indigo-200 text-indigo-800 border border-indigo-200' :
+                                'bg-slate-100 text-slate-400 cursor-not-allowed'
+                            }">
+                                🌐 Preparar y Compartir con Sala P2P
+                            </button>
+                        ` : ''}
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function renderPeersList() {
+            const list = document.getElementById('peers-list');
+            const myTotalFps = getFruitFps('banana') + getFruitFps('strawberry') + getFruitFps('orange') + getFruitFps('apple');
+            let totalRoomFps = myTotalFps;
+
+            const players = [
+                { name: `${state.playerName} (Tú)`, avatar: state.avatar, fruits: state.fruits, totalFps: myTotalFps, isSelf: true }
+            ];
+
+            if (simBotActive) {
+                totalRoomFps += simBotData.totalFps;
+                players.push({ name: simBotData.name, avatar: simBotData.avatar, fruits: simBotData.fruits, totalFps: simBotData.totalFps, isBot: true });
+            }
+
+            Object.values(connections).forEach(entry => {
+                totalRoomFps += (entry.data.totalFps || 0);
+                players.push({
+                    name: entry.data.name,
+                    avatar: entry.data.avatar || '👨‍🌾',
+                    fruits: entry.data.fruits,
+                    totalFps: entry.data.totalFps
+                });
+            });
+
+            // Ordenar marcador por producción/seg
+            players.sort((a, b) => b.totalFps - a.totalFps);
+
+            list.innerHTML = '';
+            players.forEach((p, idx) => {
+                const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+                const div = document.createElement('div');
+                div.className = `p-3 rounded-2xl border space-y-1.5 ${p.isSelf ? 'bg-amber-50/70 border-amber-300' : 'bg-slate-50 border-slate-200'}`;
+                div.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-xs sm:text-sm text-slate-800 flex items-center gap-1.5">
+                            <span>${medal}</span>
+                            <span class="text-base">${p.avatar}</span>
+                            <span>${escapeHtml(p.name)}</span>
+                        </span>
+                        <span class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
+                            +${formatDecimal(p.totalFps)}/s
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-4 gap-1 text-[10px] font-bold text-center">
+                        <div class="bg-yellow-100 text-yellow-900 py-0.5 rounded">🍌 ${formatNumber(p.fruits.banana || 0)}</div>
+                        <div class="bg-rose-100 text-rose-900 py-0.5 rounded">🍓 ${formatNumber(p.fruits.strawberry || 0)}</div>
+                        <div class="bg-orange-100 text-orange-900 py-0.5 rounded">🍊 ${formatNumber(p.fruits.orange || 0)}</div>
+                        <div class="bg-red-100 text-red-900 py-0.5 rounded">🍎 ${formatNumber(p.fruits.apple || 0)}</div>
+                    </div>
+                `;
+                list.appendChild(div);
+            });
+
+            document.getElementById('room-total-fps').textContent = `Sala: ${formatDecimal(totalRoomFps)}/s`;
+        }
+
+        function renderCosmicTab() {
+            document.getElementById('tree-seeds-avail').textContent = state.cosmicSeeds;
+
+            // Renderizar Árbol de Sabiduría Cósmica
+            const treeGrid = document.getElementById('prestige-tree-grid');
+            treeGrid.innerHTML = '';
+            PRESTIGE_TREE_DEF.forEach(node => {
+                const owned = !!state.prestigeTree[node.id];
+                const canAfford = !owned && state.cosmicSeeds >= node.cost;
+                const card = document.createElement('div');
+                card.className = `p-3.5 rounded-2xl border-2 flex flex-col justify-between ${
+                    owned ? 'bg-purple-50 border-purple-300' : canAfford ? 'bg-white border-amber-400 shadow-sm' : 'bg-slate-50 border-slate-200'
+                }`;
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-2xl">${node.icon}</span>
+                            <span class="text-xs font-bold px-2 py-0.5 rounded-full ${owned ? 'bg-purple-200 text-purple-900' : 'bg-slate-200 text-slate-700'}">
+                                ${owned ? '✓ Desbloqueado' : `${node.cost} 🌌`}
+                            </span>
+                        </div>
+                        <h4 class="font-bold text-sm text-slate-800">${node.name}</h4>
+                        <p class="text-xs text-slate-500 mt-1">${node.desc}</p>
+                    </div>
+                    <button onclick="buyPrestigeNode('${node.id}')" ${owned || !canAfford ? 'disabled' : ''} class="mt-3 w-full py-1.5 rounded-xl font-bold text-xs transition ${
+                        owned ? 'bg-purple-200 text-purple-800 cursor-default' :
+                        canAfford ? 'bg-purple-600 hover:bg-purple-700 text-white shadow' : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                    }">
+                        ${owned ? 'Activo' : 'Desbloquear'}
+                    </button>
+                `;
+                treeGrid.appendChild(card);
+            });
+
+            // Renderizar Mascotas
+            const petsGrid = document.getElementById('pets-grid');
+            petsGrid.innerHTML = '';
+            PETS_DEF.forEach(pet => {
+                const unlocked = !!state.pets[pet.id];
+                const isEquipped = state.activePet === pet.id;
+                const canAfford = !unlocked && state.cosmicSeeds >= pet.cost;
+
+                const card = document.createElement('div');
+                card.className = `p-4 rounded-2xl border-2 flex flex-col justify-between text-center ${
+                    isEquipped ? 'bg-indigo-50 border-indigo-500 shadow-md' :
+                    unlocked ? 'bg-white border-emerald-300' : 'bg-slate-50 border-slate-200'
+                }`;
+                card.innerHTML = `
+                    <div>
+                        <div class="w-16 h-16 mx-auto rounded-full bg-white shadow flex items-center justify-center text-4xl mb-2 border border-slate-100">
+                            ${pet.icon}
+                        </div>
+                        <h4 class="font-bold text-sm text-slate-800">${pet.name}</h4>
+                        <p class="text-[11px] text-slate-500 mt-1">${pet.desc}</p>
+                    </div>
+                    <button onclick="unlockOrEquipPet('${pet.id}')" ${!unlocked && !canAfford ? 'disabled' : ''} class="mt-3 w-full py-2 rounded-xl font-bold text-xs transition ${
+                        isEquipped ? 'bg-indigo-600 text-white shadow' :
+                        unlocked ? 'bg-emerald-500 hover:bg-emerald-600 text-white' :
+                        canAfford ? 'bg-amber-500 hover:bg-amber-600 text-white shadow' :
+                        'bg-slate-200 text-slate-400 cursor-not-allowed'
+                    }">
+                        ${isEquipped ? '★ Equipada' : unlocked ? 'Equipar Mascota' : `Eclosionar (${pet.cost} 🌌)`}
+                    </button>
+                `;
+                petsGrid.appendChild(card);
+            });
+
+            renderAchievements();
+        }
+
+        function renderAchievements() {
+            const grid = document.getElementById('achievements-grid');
+            if (!grid) return;
+            grid.innerHTML = '';
+            let unlockedCount = 0;
+
+            ACHIEVEMENTS_DEF.forEach(ach => {
+                const unlocked = !!state.achievements[ach.id];
+                if (unlocked) unlockedCount++;
+
+                const card = document.createElement('div');
+                card.className = `p-3 rounded-2xl border flex items-center gap-2.5 ${
+                    unlocked ? 'bg-amber-50 border-amber-300 shadow-sm' : 'bg-slate-50 border-slate-200 opacity-60 grayscale'
+                }`;
+                card.innerHTML = `
+                    <div class="text-xl bg-white w-9 h-9 rounded-xl flex items-center justify-center shadow-sm shrink-0">
+                        ${unlocked ? ach.icon : '🔒'}
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-xs text-slate-800">${ach.name}</h4>
+                        <p class="text-[11px] text-slate-500 leading-tight">${ach.desc}</p>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+
+            document.getElementById('achievements-counter').textContent = `${unlockedCount} / ${ACHIEVEMENTS_DEF.length}`;
+        }
+
+        function checkAchievements() {
+            let newlyUnlocked = false;
+            ACHIEVEMENTS_DEF.forEach(ach => {
+                if (!state.achievements[ach.id] && ach.check(state)) {
+                    state.achievements[ach.id] = true;
+                    newlyUnlocked = true;
+                    playSound('fanfare');
+                    showToast(`🏆 ¡Logro: ${ach.name}!`, 'success');
+                }
+            });
+            if (newlyUnlocked && currentTab === 'cosmic') renderAchievements();
+        }
+
+        function updatePeerStatusUI() {
+            const count = Object.keys(connections).length + (simBotActive ? 1 : 0);
+            document.getElementById('p2p-peers-count').textContent = `${count} ${count === 1 ? 'Amigo' : 'Amigos'}`;
+            const dot = document.getElementById('p2p-status-dot');
+            dot.className = count > 0 ? 'w-2.5 h-2.5 rounded-full bg-emerald-500' : 'w-2.5 h-2.5 rounded-full bg-amber-400';
+            renderPeersList();
+        }
+
+        function updateUI() {
+            let totalFps = 0;
+            const synergyMult = getSynergyMultiplier();
+            const totalMult = getPrestigeMultiplier() * synergyMult * getFrenzyMultiplier() * getCoopRoomMultiplier() * getGlobalBuffMultiplier();
+
+            ['banana', 'strawberry', 'orange', 'apple'].forEach(fId => {
+                const count = state.fruits[fId];
+                const fps = getFruitFps(fId);
+                const cpc = getFruitClickPower(fId);
+                totalFps += fps;
+
+                document.getElementById(`count-${fId}`).textContent = formatNumber(count);
+                document.getElementById(`fps-${fId}`).textContent = formatDecimal(fps);
+                document.getElementById(`cpc-${fId}`).textContent = formatDecimal(cpc);
+                document.getElementById(`mult-${fId}`).textContent = 'x' + totalMult.toFixed(1);
+
+                const bCount = BUILDINGS_DEF.filter(b => b.fruit === fId).reduce((acc, b) => acc + (state.buildings[b.id] || 0), 0);
+                document.getElementById(`bld-count-${fId}`).textContent = bCount;
+
+                document.getElementById(`mini-${fId}`).textContent = formatNumber(count);
+                document.getElementById(`mini-fps-${fId}`).textContent = formatDecimal(fps);
+
+                const labRes = document.getElementById(`lab-res-${fId}`);
+                if (labRes) labRes.textContent = formatNumber(count);
+            });
+
+            document.getElementById('total-fps').textContent = formatDecimal(totalFps);
+            document.getElementById('global-mult-tag').textContent = `x${totalMult.toFixed(1)} Global`;
+            document.getElementById('synergy-bonus-badge').textContent = `Bono: +${Math.round((synergyMult - 1) * 100)}%`;
+
+            // Mascota activa en cabecera y pestaña cosecha
+            const activePetObj = PETS_DEF.find(p => p.id === state.activePet);
+            const petBadge = document.getElementById('active-pet-badge');
+            const petDesc = document.getElementById('harvest-pet-desc');
+            if (activePetObj) {
+                petBadge.textContent = `${activePetObj.icon} ${activePetObj.name}`;
+                petDesc.innerHTML = `<strong>${activePetObj.icon} ${activePetObj.name}:</strong> ${activePetObj.desc}`;
+            } else {
+                petBadge.textContent = '🐾 Sin Mascota';
+                petDesc.innerHTML = 'Ninguna mascota equipada. Ve a <strong>Cósmico</strong> para eclosionar compañeros.';
+            }
+
+            // Buffs temporales activos en cabecera
+            const buffsBar = document.getElementById('active-buffs-bar');
+            buffsBar.innerHTML = '';
+            if (tempBuffs['sm_tropical'] > 0) {
+                buffsBar.innerHTML += `<span class="bg-teal-100 text-teal-900 border border-teal-300 px-2 py-1 rounded-xl text-[11px] font-bold">🍹 x3 (${Math.ceil(tempBuffs['sm_tropical'])}s)</span>`;
+            }
+            if (tempBuffs['sm_golden'] > 0) {
+                buffsBar.innerHTML += `<span class="bg-amber-100 text-amber-900 border border-amber-300 px-2 py-1 rounded-xl text-[11px] font-bold">✨ Suerte (${Math.ceil(tempBuffs['sm_golden'])}s)</span>`;
+            }
+
+            // Frenesí
+            const frenzyBadge = document.getElementById('frenzy-badge');
+            const frenzyBar = document.getElementById('frenzy-bar');
+            const frenzyMultEl = document.getElementById('frenzy-mult');
+            const frenzyLabel = document.getElementById('frenzy-label');
+
+            frenzyMultEl.textContent = 'x' + getFrenzyMultiplier().toFixed(1);
+            if (frenzyActiveTimer > 0) {
+                frenzyBadge.classList.add('frenzy-active', 'bg-amber-100', 'border-amber-400');
+                frenzyLabel.textContent = `¡FRENESÍ! ${Math.ceil(frenzyActiveTimer)}s`;
+                frenzyBar.style.width = `${(frenzyActiveTimer / getFrenzyDuration()) * 100}%`;
+            } else {
+                frenzyBadge.classList.remove('frenzy-active', 'bg-amber-100', 'border-amber-400');
+                frenzyLabel.textContent = 'Frenesí';
+                frenzyBar.style.width = `${frenzyCharge}%`;
+            }
+
+            // Prestigio y Estadísticas
+            document.getElementById('cosmic-seeds-display').textContent = state.cosmicSeeds;
+            document.getElementById('prestige-current-seeds').textContent = `${state.cosmicSeeds} (+${state.cosmicSeeds * 10}%)`;
+            const claimable = getClaimableCosmicSeeds();
+            document.getElementById('prestige-claimable-seeds').textContent = `+${claimable} (+${claimable * 10}%)`;
+            document.getElementById('btn-prestige').disabled = claimable <= 0;
+
+            document.getElementById('stat-total-clicks').textContent = formatNumber(state.stats.totalClicks);
+            document.getElementById('stat-lifetime-fruits').textContent = formatNumber(state.stats.lifetimeFruits);
+            document.getElementById('stat-golden-clicks').textContent = formatNumber(state.stats.goldenClicks);
+            document.getElementById('stat-smoothies-crafted').textContent = formatNumber(state.stats.smoothiesCrafted);
+        }
+
+        /* ==========================================================================
+           9. BUCLE PRINCIPAL (IDLE LOOP), MASCOTA AUTO-CLIC Y PROGRESO OFFLINE
+           ========================================================================== */
+        let lastTick = Date.now();
+        let syncCounter = 0;
+        let goldenSpawnTimer = 45; // Primera fruta dorada a los 45s
+
+        function gameLoop() {
+            const now = Date.now();
+            const dt = (now - lastTick) / 1000;
+            lastTick = now;
+
+            // Producción automática
+            let tickProduced = 0;
+            ['banana', 'strawberry', 'orange', 'apple'].forEach(fId => {
+                const gain = getFruitFps(fId) * dt;
+                if (gain > 0) {
+                    state.fruits[fId] += gain;
+                    state.stats.lifetimeFruits += gain;
+                    tickProduced += gain;
+                }
+            });
+
+            if (tickProduced > 0 && activeChallenge) {
+                contributeToChallenge(tickProduced);
+            }
+
+            // Habilidad pasiva del Mono Doradito (4 auto-clics por segundo en la fruta más baja)
+            if (state.activePet === 'pet_monkey') {
+                const lowestFruit = ['banana', 'strawberry', 'orange', 'apple'].reduce((a, b) => state.fruits[a] < state.fruits[b] ? a : b);
+                const petGain = getFruitClickPower(lowestFruit) * 4 * dt;
+                state.fruits[lowestFruit] += petGain;
+                state.stats.lifetimeFruits += petGain;
+            }
+
+            // Temporizador de Frenesí
+            if (frenzyActiveTimer > 0) {
+                frenzyActiveTimer = Math.max(0, frenzyActiveTimer - dt);
+                if (frenzyActiveTimer === 0) frenzyCharge = 0;
+            } else if (frenzyCharge > 0) {
+                frenzyCharge = Math.max(0, frenzyCharge - (2.2 * dt));
+            }
+
+            // Temporizadores de Batidos activos
+            Object.keys(tempBuffs).forEach(bId => {
+                if (tempBuffs[bId] > 0) {
+                    tempBuffs[bId] = Math.max(0, tempBuffs[bId] - dt);
+                }
+            });
+
+            // Temporizador de Desafío Cooperativo
+            if (activeChallenge) {
+                activeChallenge.timeLeft -= dt;
+                if (activeChallenge.timeLeft <= 0) {
+                    activeChallenge = null;
+                    document.getElementById('coop-challenge-banner').classList.add('hidden');
+                    showToast('⏱️ El tiempo del Desafío Cooperativo ha terminado.', 'warning');
+                } else {
+                    updateChallengeUI();
+                }
+            }
+
+            // Aparición de Frutas Doradas
+            let goldenRate = 1;
+            if (state.upgrades['u_golden_magnet']) goldenRate *= 1.4;
+            if (tempBuffs['sm_golden'] > 0) goldenRate *= 2.0;
+            goldenSpawnTimer -= dt * goldenRate;
+            if (goldenSpawnTimer <= 0) {
+                spawnGoldenFruit();
+                goldenSpawnTimer = 50 + Math.random() * 40;
+            }
+
+            checkAchievements();
+            updateUI();
+
+            if (currentTab === 'upgrades') renderShop();
+            if (currentTab === 'lab') renderLab();
+
+            // Sincronización P2P cada 2 segundos
+            syncCounter += dt;
+            if (syncCounter >= 2) {
+                syncCounter = 0;
+                sendSyncPacket();
+            }
+        }
+
+        // Guardado, Carga y Cálculo de Progreso Offline
+        const STORAGE_KEY = 'fruticlicker_p2p_cosmic_v2';
+
+        function saveGame(notify = false) {
+            try {
+                state.lastSaveTime = Date.now();
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                if (notify) showToast('💾 Partida guardada correctamente.', 'success');
+            } catch (e) {
+                console.error('Error guardando partida:', e);
+            }
+        }
+
+        function loadGame() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    state = { ...getDefaultState(), ...parsed };
+                    state.fruits = { ...getDefaultState().fruits, ...(parsed.fruits || {}) };
+                    state.stats = { ...getDefaultState().stats, ...(parsed.stats || {}) };
+
+                    // Calcular progreso offline si estuvo ausente más de 30 segundos
+                    const elapsedSec = Math.floor((Date.now() - (state.lastSaveTime || Date.now())) / 1000);
+                    if (elapsedSec > 30) {
+                        const cappedSec = Math.min(elapsedSec, 8 * 3600); // Máximo 8 horas offline
+                        let offlineEfficiency = state.prestigeTree['pt_offline'] ? 0.90 : 0.50;
+                        if (state.activePet === 'pet_dragon') offlineEfficiency = 1.0;
+
+                        let gainedSummary = [];
+                        ['banana', 'strawberry', 'orange', 'apple'].forEach(fId => {
+                            const fps = getFruitFps(fId);
+                            const offlineGain = Math.floor(fps * cappedSec * offlineEfficiency);
+                            if (offlineGain > 0) {
+                                state.fruits[fId] += offlineGain;
+                                state.stats.lifetimeFruits += offlineGain;
+                                gainedSummary.push(`+${formatNumber(offlineGain)} ${FRUITS[fId].emoji}`);
+                            }
+                        });
+
+                        if (gainedSummary.length > 0) {
+                            setTimeout(() => {
+                                openModal(
+                                    '🌙 ¡Bienvenido de nuevo!',
+                                    `Estuviste fuera ${Math.floor(cappedSec / 60)} min.\nTus huertos produjeron al ${Math.round(offlineEfficiency * 100)}% de eficiencia:\n\n${gainedSummary.join('   ')}`,
+                                    false
+                                );
+                            }, 500);
+                        }
+                    }
+                }
+            } catch (e) {
+                console.error('Error cargando partida:', e);
+            }
+
+            document.getElementById('player-name-input').value = state.playerName;
+            document.getElementById('btn-sound').textContent = state.soundEnabled ? '🔊' : '🔇';
+        }
+
+        function exportSave() {
+            const code = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+            openModal('📤 Exportar Código de Partida', 'Copia este código seguro para respaldar tu progreso:', true);
+            const input = document.getElementById('modal-input');
+            input.value = code;
+            input.select();
+            document.execCommand('copy');
+            showToast('📋 Código copiado al portapapeles.', 'success');
+        }
+
+        function openImportModal() {
+            openModal('📥 Importar Código de Partida', 'Pega aquí el código de respaldo de tu partida:', true, () => {
+                const code = document.getElementById('modal-input').value.trim();
+                if (!code) return;
+                try {
+                    const decoded = decodeURIComponent(escape(atob(code)));
+                    const parsed = JSON.parse(decoded);
+                    if (parsed && parsed.fruits) {
+                        state = { ...getDefaultState(), ...parsed };
+                        saveGame(false);
+                        renderShop();
+                        renderCosmicTab();
+                        updateUI();
+                        showToast('✅ ¡Partida importada con éxito!', 'success');
+                    } else {
+                        showToast('❌ Código inválido.', 'warning');
+                    }
+                } catch (e) {
+                    showToast('❌ Error al decodificar la partida.', 'warning');
+                }
+            });
+        }
+
+        function confirmHardReset() {
+            openModal(
+                '⚠️ Reinicio Total',
+                '¿Seguro que quieres borrar TODO tu progreso, Semillas Cósmicas, Mascotas y Logros?',
+                false,
+                () => {
+                    localStorage.removeItem(STORAGE_KEY);
+                    state = getDefaultState();
+                    document.getElementById('player-name-input').value = state.playerName;
+                    renderShop();
+                    renderCosmicTab();
+                    updateUI();
+                    showToast('Partida reiniciada desde cero.', 'info');
+                }
+            );
+        }
+
+        /* ==========================================================================
+           10. UTILIDADES DE UI Y ARRANQUE
+           ========================================================================== */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const styles = {
+                success: 'bg-emerald-600 text-white border-emerald-400',
+                warning: 'bg-amber-500 text-white border-amber-300',
+                frenzy: 'bg-gradient-to-r from-amber-500 to-rose-600 text-white border-yellow-300',
+                info: 'bg-slate-800 text-white border-slate-600'
+            };
+            toast.className = `${styles[type] || styles.info} border px-4 py-3 rounded-2xl shadow-xl text-xs font-bold transition-all duration-300`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3400);
+        }
+
+        function openModal(title, desc, showInput, onConfirmCallback) {
+            const modal = document.getElementById('custom-modal');
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-desc').textContent = desc;
+            const input = document.getElementById('modal-input');
+            const confirmBtn = document.getElementById('modal-confirm');
+
+            if (showInput) {
+                input.classList.remove('hidden');
+                input.value = '';
+            } else {
+                input.classList.add('hidden');
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            confirmBtn.onclick = () => {
+                if (onConfirmCallback) onConfirmCallback();
+                closeModal();
+            };
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('custom-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        document.getElementById('modal-cancel').onclick = closeModal;
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        window.onload = function () {
+            loadGame();
+            renderShop();
+            renderLab();
+            renderCosmicTab();
+            renderPeersList();
+            updateUI();
+            initPeerJS();
+
+            setInterval(gameLoop, 250);
+            setInterval(() => saveGame(false), 10000);
+        };
+    </script>
+</body>
+</html>

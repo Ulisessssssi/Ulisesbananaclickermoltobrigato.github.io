@@ -1,0 +1,1426 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CódiceOS v1.04 - Terminal de Inquisición Digital</title>
+    <!-- Tailwind CSS para estructura fluida y utilidades -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuentes Góticas y Monoespaciadas -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Fira+Code:wght@400;500;700&family=MedievalSharp&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-void: #0d0a08;
+            --iron-dark: #1c1815;
+            --iron-border: #4a3f35;
+            --iron-highlight: #786756;
+            --parchment-bg: #1e1914;
+            --parchment-light: #e6d8be;
+            --amber-glow: #e5a93c;
+            --amber-dim: #9c6f21;
+            --blood-red: #b91c1c;
+            --blood-bright: #ef4444;
+            --emerald-rune: #10b981;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-void);
+            font-family: 'Fira Code', monospace;
+            color: var(--parchment-light);
+        }
+
+        .font-gothic {
+            font-family: 'Cinzel Decorative', serif;
+        }
+
+        .font-medieval {
+            font-family: 'MedievalSharp', cursive;
+        }
+
+        /* Fondo de escritorio: Piedra oscura con filigrana arcana */
+        #desktop {
+            width: 100vw;
+            height: calc(100vh - 48px);
+            position: relative;
+            background: 
+                radial-gradient(circle at 50% 45%, rgba(62, 45, 28, 0.35) 0%, rgba(13, 10, 8, 0.95) 85%),
+                repeating-linear-gradient(45deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 2px, transparent 2px, transparent 8px),
+                #120e0b;
+            overflow: hidden;
+        }
+
+        /* Sello central de Valoria en el fondo */
+        .watermark-crest {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            opacity: 0.08;
+            pointer-events: none;
+            text-align: center;
+        }
+
+        /* Efecto CRT + Textura de Pergamino Antiguo */
+        .crt-overlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 9998;
+            background: 
+                linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.28) 50%),
+                linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+            background-size: 100% 3px, 6px 100%;
+            box-shadow: inset 0 0 80px rgba(0,0,0,0.85);
+        }
+
+        /* Ventanas estilo Hierro Forjado y Pergamino Digital */
+        .os-window {
+            position: absolute;
+            background: linear-gradient(180deg, #241e18 0%, #17130f 100%);
+            border: 2px solid var(--iron-border);
+            box-shadow: 
+                0 12px 35px rgba(0, 0, 0, 0.85),
+                inset 0 0 0 1px rgba(229, 169, 60, 0.15);
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            min-width: 300px;
+            min-height: 220px;
+            max-width: 96vw;
+            max-height: calc(100vh - 64px);
+            transition: box-shadow 0.15s ease;
+        }
+
+        .os-window.active-win {
+            border-color: var(--amber-glow);
+            box-shadow: 
+                0 16px 45px rgba(0, 0, 0, 0.95),
+                0 0 15px rgba(229, 169, 60, 0.25);
+        }
+
+        .window-header {
+            background: linear-gradient(90deg, #2d241c 0%, #3d3024 50%, #2d241c 100%);
+            border-bottom: 2px solid var(--iron-border);
+            padding: 6px 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: grab;
+            border-top-left-radius: 4px;
+            border-top-right-radius: 4px;
+        }
+
+        .window-header:active {
+            cursor: grabbing;
+        }
+
+        .window-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px;
+            user-select: text;
+        }
+
+        /* Scrollbar personalizada estilo medieval */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #14100d;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #4a3f35;
+            border-radius: 4px;
+            border: 1px solid #241e18;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--amber-dim);
+        }
+
+        /* Iconos del escritorio */
+        .desktop-icon {
+            width: 92px;
+            padding: 8px 4px;
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            border: 1px solid transparent;
+        }
+        .desktop-icon:hover {
+            background: rgba(229, 169, 60, 0.12);
+            border-color: rgba(229, 169, 60, 0.35);
+        }
+        .desktop-icon:active {
+            transform: scale(0.96);
+        }
+
+        /* Animaciones de peligro y pulso */
+        @keyframes pulseDanger {
+            0%, 100% { box-shadow: inset 0 0 25px rgba(185, 28, 28, 0.1); }
+            50% { box-shadow: inset 0 0 75px rgba(220, 38, 38, 0.55); }
+        }
+
+        .danger-vignette {
+            animation: pulseDanger 1.5s infinite;
+        }
+
+        @keyframes screenShake {
+            0%, 100% { transform: translate(0, 0); }
+            20% { transform: translate(-6px, 4px); }
+            40% { transform: translate(6px, -4px); }
+            60% { transform: translate(-4px, -3px); }
+            80% { transform: translate(4px, 3px); }
+        }
+
+        .shake-effect {
+            animation: screenShake 0.35s ease-in-out;
+        }
+
+        /* Efecto de pergamino en visor de documentos */
+        .parchment-sheet {
+            background: #e9dcc2;
+            color: #261b12;
+            border: 2px solid #8c6d46;
+            box-shadow: inset 0 0 30px rgba(139, 101, 52, 0.45);
+            font-family: 'MedievalSharp', cursive;
+        }
+
+        /* Barra de tareas inferior */
+        #taskbar {
+            height: 48px;
+            background: linear-gradient(180deg, #2b221a 0%, #17120e 100%);
+            border-top: 2px solid var(--iron-highlight);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 10px;
+            position: relative;
+            z-index: 9000;
+        }
+
+        /* Botón medieval forjado */
+        .btn-forged {
+            background: linear-gradient(180deg, #3c3024 0%, #241c15 100%);
+            border: 1px solid #786756;
+            color: #f3e6ce;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.15s;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+        .btn-forged:hover:not(:disabled) {
+            border-color: var(--amber-glow);
+            color: var(--amber-glow);
+            background: linear-gradient(180deg, #4a3b2c 0%, #2e241b 100%);
+        }
+        .btn-forged:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .btn-crimson {
+            background: linear-gradient(180deg, #7f1d1d 0%, #450a0a 100%);
+            border: 1px solid #ef4444;
+            color: #fee2e2;
+        }
+        .btn-crimson:hover:not(:disabled) {
+            background: linear-gradient(180deg, #991b1b 0%, #5c0d0d 100%);
+            box-shadow: 0 0 12px rgba(239, 68, 68, 0.5);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Capa visual CRT / Viñeta de peligro -->
+    <div id="crtLayer" class="crt-overlay"></div>
+
+    <!-- PANTALLA DE ARRANQUE / INTRO NARRATIVA -->
+    <div id="bootScreen" class="fixed inset-0 z-[9990] bg-[#0a0806] flex flex-col items-center justify-center p-6 text-center">
+        <div class="max-w-2xl w-full border-2 border-[#5c4b3b] bg-[#16110d] p-6 sm:p-8 rounded-lg shadow-2xl">
+            <div class="flex justify-center mb-4">
+                <!-- Escudo SVG de Valoria -->
+                <svg class="w-16 h-16 text-amber-500" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M32 4L10 14V30C10 45.5 19.4 58.6 32 62C44.6 58.6 54 45.5 54 30V14L32 4Z" fill="#261d15"/>
+                    <path d="M32 14V50M20 26H44" stroke="#e5a93c" stroke-width="2.5"/>
+                    <circle cx="32" cy="26" r="6" fill="#991b1b" stroke="#e5a93c"/>
+                </svg>
+            </div>
+            <h1 class="font-gothic text-2xl sm:text-3xl text-amber-400 tracking-wider mb-2">CÓDICE-OS v1.04</h1>
+            <p class="text-xs text-stone-400 uppercase tracking-widest mb-6">Red Clandestina de Alquimia Lógica • Año 1348 del Reino de Valoria</p>
+            
+            <div id="bootLog" class="text-left font-mono text-xs sm:text-sm text-emerald-400 bg-black/70 border border-stone-800 p-4 rounded mb-6 h-44 overflow-y-auto space-y-1">
+                <div>> Inicializando telar de relés arcanos... [OK]</div>
+                <div>> Enlazando palomas mensajeras cifradas en el Distrito Bajo... [OK]</div>
+                <div>> ADVERTENCIA: La Inquisición Real ha activado los Sabuesos de Rastreo.</div>
+                <div class="text-amber-300">> Eres "EL ESCRIBA FANTASMA". La Corona roba el oro del pueblo y financia una purga.</div>
+                <div class="text-stone-300">> Tu misión: Descifrar las 4 Pruebas Maestras y transmitirlas en el Pregonero Global antes de que los sicarios de la Guardia Negra triangulen tu sótano.</div>
+            </div>
+
+            <button id="btnStartOS" class="btn-forged font-gothic text-base sm:text-lg px-8 py-3 border-amber-500 text-amber-300 hover:scale-105 transition-transform">
+                ENCENDER TERMINAL CLANDESTINA
+            </button>
+            <p class="text-[11px] text-stone-500 mt-3">* Incluye efectos sonoros sintetizados en tiempo real (activa tu sonido).</p>
+        </div>
+    </div>
+
+    <!-- ESCRITORIO PRINCIPAL -->
+    <main id="desktop">
+        <!-- Marca de agua central -->
+        <div class="watermark-crest">
+            <svg class="w-48 h-48 mx-auto text-amber-500" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="1.5">
+                <circle cx="50" cy="50" r="44"/>
+                <circle cx="50" cy="50" r="36" stroke-dasharray="4 4"/>
+                <polygon points="50,10 85,72 15,72"/>
+                <polygon points="50,90 85,28 15,28"/>
+            </svg>
+            <div class="font-gothic text-xl tracking-[0.3em] text-amber-500 mt-2">VALORIA LIBRE</div>
+        </div>
+
+        <!-- Iconos del Escritorio (Columna Izquierda Responsiva) -->
+        <div class="p-4 flex flex-wrap sm:flex-col gap-3 w-fit relative z-10">
+            <!-- Icono 1: Terminal -->
+            <div class="desktop-icon" onclick="openApp('terminal')">
+                <div class="w-12 h-12 rounded bg-stone-900 border border-amber-600/60 flex items-center justify-center mb-1 shadow-lg">
+                    <svg class="w-7 h-7 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                    </svg>
+                </div>
+                <span class="text-xs text-amber-100 leading-tight drop-shadow">Códice_Terminal</span>
+            </div>
+
+            <!-- Icono 2: Archivos Secretos -->
+            <div class="desktop-icon" onclick="openApp('archives')">
+                <div class="w-12 h-12 rounded bg-stone-900 border border-amber-600/60 flex items-center justify-center mb-1 shadow-lg">
+                    <svg class="w-7 h-7 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                </div>
+                <span class="text-xs text-amber-100 leading-tight drop-shadow">Archivo_Real</span>
+            </div>
+
+            <!-- Icono 3: CuervoNet (Mensajería) -->
+            <div class="desktop-icon relative" onclick="openApp('cuervonet')">
+                <span id="msgBadge" class="absolute top-1 right-2 bg-red-600 text-white text-[10px] font-bold px-1.5 rounded-full animate-bounce">1</span>
+                <div class="w-12 h-12 rounded bg-stone-900 border border-amber-600/60 flex items-center justify-center mb-1 shadow-lg">
+                    <svg class="w-7 h-7 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                    </svg>
+                </div>
+                <span class="text-xs text-amber-100 leading-tight drop-shadow">CuervoNet</span>
+            </div>
+
+            <!-- Icono 4: Radar Inquisición -->
+            <div class="desktop-icon" onclick="openApp('radar')">
+                <div class="w-12 h-12 rounded bg-stone-900 border border-red-600/70 flex items-center justify-center mb-1 shadow-lg">
+                    <svg class="w-7 h-7 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                    </svg>
+                </div>
+                <span class="text-xs text-amber-100 leading-tight drop-shadow">Radar_Sicarios</span>
+            </div>
+
+            <!-- Icono 5: Pregonero Global -->
+            <div class="desktop-icon" onclick="openApp('pregonero')">
+                <div class="w-12 h-12 rounded bg-stone-900 border border-amber-400 flex items-center justify-center mb-1 shadow-lg">
+                    <svg class="w-7 h-7 text-amber-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/>
+                    </svg>
+                </div>
+                <span class="text-xs text-amber-300 font-bold leading-tight drop-shadow">Pregonero_Global</span>
+            </div>
+        </div>
+
+        <!-- Notificación Flotante (Toast) -->
+        <div id="toastContainer" class="fixed top-3 right-3 z-[8500] flex flex-col gap-2 max-w-xs pointer-events-none"></div>
+
+        <!-- ==================== VENTANAS DE APLICACIONES ==================== -->
+
+        <!-- 1. VENTANA TERMINAL / CONSOLA DE DESCIFRADO -->
+        <div id="win-terminal" class="os-window hidden" style="top: 30px; left: 120px; width: 580px; height: 420px;">
+            <div class="window-header" onmousedown="startDrag(event, 'win-terminal')" ontouchstart="startDrag(event, 'win-terminal')">
+                <div class="flex items-center gap-2">
+                    <span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>
+                    <span class="font-gothic text-xs sm:text-sm text-amber-300">Códice_Terminal.exe — Alquimia de Runas</span>
+                </div>
+                <button onclick="closeApp('terminal')" class="text-stone-400 hover:text-red-400 font-bold px-2">✕</button>
+            </div>
+            <div id="terminalOutput" class="window-body bg-[#0c0a08] font-mono text-xs sm:text-sm text-emerald-400 space-y-1.5 leading-relaxed">
+                <div class="text-amber-400">=== CÓDICE-OS INTÉRPRETE DE COMANDOS v1.04 ===</div>
+                <div class="text-stone-400">Escribe <span class="text-amber-300 font-bold">ayuda</span> para ver los conjuros de red disponibles.</div>
+                <div class="text-stone-400">Consejo: Usa <span class="text-amber-300 font-bold">escanear</span> para detectar pergaminos cifrados en la red real.</div>
+            </div>
+            <!-- Mini-Puzle de Descifrado Integrado (se muestra al ejecutar descifrar) -->
+            <div id="cipherPuzzleBox" class="hidden bg-[#1e1710] border-t-2 border-amber-600 p-3">
+                <div class="flex justify-between items-center mb-2">
+                    <span id="puzzleTitle" class="text-xs font-bold text-amber-300 uppercase">DESCIFRANDO SELLO ARCANO...</span>
+                    <button onclick="cancelPuzzle()" class="text-xs text-red-400 hover:underline">[Abortar]</button>
+                </div>
+                <p id="puzzleHint" class="text-xs text-stone-300 mb-2"></p>
+                <div id="puzzleRunes" class="flex flex-wrap gap-2 justify-center my-2"></div>
+                <div class="text-center text-[11px] text-amber-200/80" id="puzzleProgress">Secuencia: 0 / 4</div>
+            </div>
+            <form onsubmit="handleTerminalCommand(event)" class="border-t border-stone-700 bg-[#14100c] p-2 flex items-center gap-2">
+                <span class="text-amber-500 font-bold text-xs">escriba@valoria:~$</span>
+                <input id="terminalInput" type="text" autocomplete="off" placeholder="Escribe comando (ej. ayuda, escanear, proxy)..." 
+                       class="flex-1 bg-transparent text-emerald-300 text-xs sm:text-sm focus:outline-none">
+                <button type="submit" class="btn-forged text-xs py-1 px-2">Ejecutar</button>
+            </form>
+        </div>
+
+        <!-- 2. VENTANA ARCHIVOS SECRETOS / PERGAMINOS -->
+        <div id="win-archives" class="os-window hidden" style="top: 60px; left: 220px; width: 640px; height: 450px;">
+            <div class="window-header" onmousedown="startDrag(event, 'win-archives')" ontouchstart="startDrag(event, 'win-archives')">
+                <div class="flex items-center gap-2">
+                    <span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span>
+                    <span class="font-gothic text-xs sm:text-sm text-amber-300">Archivo_Real — Pergaminos Interceptados</span>
+                </div>
+                <button onclick="closeApp('archives')" class="text-stone-400 hover:text-red-400 font-bold px-2">✕</button>
+            </div>
+            <div class="window-body flex flex-col sm:flex-row gap-3 p-3">
+                <!-- Lista lateral de pergaminos -->
+                <div class="w-full sm:w-1/3 border-b sm:border-b-0 sm:border-r border-stone-700 pb-2 sm:pb-0 sm:pr-2 space-y-2">
+                    <div class="text-xs text-amber-400 font-bold uppercase tracking-wider mb-1">Códices en Memoria</div>
+                    <div id="archiveList" class="space-y-1.5"></div>
+                </div>
+                <!-- Visor de pergamino -->
+                <div class="w-full sm:w-2/3 flex flex-col">
+                    <div id="parchmentViewer" class="parchment-sheet flex-1 p-4 rounded overflow-y-auto text-sm leading-relaxed">
+                        <div class="text-center italic text-stone-600 mt-10">Selecciona un pergamino de la izquierda para inspeccionar su contenido o sello mágico.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. VENTANA CUERVONET (MENSAJERÍA CLANDESTINA) -->
+        <div id="win-cuervonet" class="os-window hidden" style="top: 90px; left: 160px; width: 520px; height: 410px;">
+            <div class="window-header" onmousedown="startDrag(event, 'win-cuervonet')" ontouchstart="startDrag(event, 'win-cuervonet')">
+                <div class="flex items-center gap-2">
+                    <span class="w-3 h-3 rounded-full bg-sky-400 inline-block"></span>
+                    <span class="font-gothic text-xs sm:text-sm text-amber-300">CuervoNet — Palomas y Susurros</span>
+                </div>
+                <button onclick="closeApp('cuervonet')" class="text-stone-400 hover:text-red-400 font-bold px-2">✕</button>
+            </div>
+            <div id="cuervoFeed" class="window-body space-y-3 bg-[#14100d]">
+                <!-- Mensajes dinámicos aquí -->
+            </div>
+            <div id="cuervoChoices" class="p-2.5 bg-[#1f1914] border-t border-stone-700 flex flex-wrap gap-2">
+                <!-- Botones de respuesta narrativa -->
+            </div>
+        </div>
+
+        <!-- 4. VENTANA RADAR DE INQUISICIÓN Y CONTRAMEDIDAS -->
+        <div id="win-radar" class="os-window hidden" style="top: 50px; left: 320px; width: 520px; height: 440px;">
+            <div class="window-header" onmousedown="startDrag(event, 'win-radar')" ontouchstart="startDrag(event, 'win-radar')">
+                <div class="flex items-center gap-2">
+                    <span class="w-3 h-3 rounded-full bg-red-500 animate-ping inline-block"></span>
+                    <span class="font-gothic text-xs sm:text-sm text-red-400">Radar_Sicarios — Guardia Negra</span>
+                </div>
+                <button onclick="closeApp('radar')" class="text-stone-400 hover:text-red-400 font-bold px-2">✕</button>
+            </div>
+            <div class="window-body flex flex-col justify-between gap-3">
+                <!-- Mapa visual de distritos de Valoria -->
+                <div class="relative bg-[#0e0b09] border border-stone-700 rounded p-3 flex-1 flex flex-col items-center justify-center">
+                    <div class="text-[11px] text-stone-400 uppercase tracking-widest mb-2">Proximidad de Escuadrones de Asesinos</div>
+                    
+                    <!-- Ruta de distritos -->
+                    <div class="w-full flex items-center justify-between px-2 my-3 relative">
+                        <div class="absolute left-6 right-6 top-1/2 h-1 bg-stone-800 -z-0"></div>
+                        <div id="radarProgressLine" class="absolute left-6 top-1/2 h-1 bg-red-600 transition-all duration-500" style="width: 10%;"></div>
+                        
+                        <div class="z-10 flex flex-col items-center">
+                            <div id="node-0" class="w-6 h-6 rounded-full bg-red-600 border-2 border-amber-300 flex items-center justify-center text-[10px] font-bold">⚔</div>
+                            <span class="text-[10px] text-stone-300 mt-1">Ciudadela</span>
+                        </div>
+                        <div class="z-10 flex flex-col items-center">
+                            <div id="node-1" class="w-6 h-6 rounded-full bg-stone-800 border border-stone-500 flex items-center justify-center text-[10px]">🏛</div>
+                            <span class="text-[10px] text-stone-400 mt-1">Mercado</span>
+                        </div>
+                        <div class="z-10 flex flex-col items-center">
+                            <div id="node-2" class="w-6 h-6 rounded-full bg-stone-800 border border-stone-500 flex items-center justify-center text-[10px]">🕯</div>
+                            <span class="text-[10px] text-stone-400 mt-1">Catacumbas</span>
+                        </div>
+                        <div class="z-10 flex flex-col items-center">
+                            <div id="node-3" class="w-6 h-6 rounded-full bg-emerald-900 border-2 border-emerald-400 flex items-center justify-center text-[10px]">🏠</div>
+                            <span class="text-[10px] text-emerald-300 font-bold mt-1">Tu Refugio</span>
+                        </div>
+                    </div>
+
+                    <div id="assassinStatusText" class="text-xs text-center text-amber-300 mt-2 font-medium">
+                        Patrullas de la Guardia Negra inspeccionando las puertas de la Ciudadela.
+                    </div>
+                </div>
+
+                <!-- Contramedidas de Sigilo -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button id="btnProxyRelay" onclick="activateProxyRelay()" class="btn-forged text-xs text-left p-2.5">
+                        <div class="font-bold text-amber-300">🕊️ Desviar Palomas (Proxy)</div>
+                        <div class="text-[11px] text-stone-400">Reduce rastreo -18% (Enfriamiento: 18s)</div>
+                    </button>
+                    <button id="btnPurgeLogs" onclick="purgeSystemLogs()" class="btn-forged text-xs text-left p-2.5">
+                        <div class="font-bold text-emerald-300">🔥 Quemar Registros</div>
+                        <div class="text-[11px] text-stone-400">Reduce rastreo -12% (Enfriamiento: 12s)</div>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. VENTANA PREGONERO GLOBAL (PANEL DE ACUSACIÓN FINAL) -->
+        <div id="win-pregonero" class="os-window hidden" style="top: 70px; left: 250px; width: 550px; height: 430px;">
+            <div class="window-header" onmousedown="startDrag(event, 'win-pregonero')" ontouchstart="startDrag(event, 'win-pregonero')">
+                <div class="flex items-center gap-2">
+                    <span class="w-3 h-3 rounded-full bg-amber-300 inline-block"></span>
+                    <span class="font-gothic text-xs sm:text-sm text-amber-300">Pregonero_Global — Difusión al Reino</span>
+                </div>
+                <button onclick="closeApp('pregonero')" class="text-stone-400 hover:text-red-400 font-bold px-2">✕</button>
+            </div>
+            <div class="window-body flex flex-col justify-between">
+                <div>
+                    <h3 class="font-gothic text-base text-amber-400 mb-1">Manifiesto contra la Tiranía de Valoria</h3>
+                    <p class="text-xs text-stone-300 mb-3">
+                        Para que el pueblo se levante y derroque al Rey Regente y al Gran Inquisidor, debes adjuntar las <strong>4 Pruebas Maestras descifradas</strong> antes de emitir la señal por todas las campanas y telares del reino.
+                    </p>
+
+                    <!-- Ranuras de las 4 Pruebas -->
+                    <div id="evidenceSlots" class="space-y-2 mb-4">
+                        <!-- Se rellenan dinámicamente -->
+                    </div>
+                </div>
+
+                <div class="border-t border-stone-700 pt-3 text-center">
+                    <button id="btnBroadcastTruth" onclick="triggerVictoryEnding()" disabled class="btn-forged w-full py-3 font-gothic text-sm sm:text-base tracking-wider">
+                        🔒 REÚNE LAS 4 PRUEBAS PARA TRANSMITIR AL REINO
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MENÚ INICIO DESPLEGABLE -->
+        <div id="startMenu" class="hidden fixed bottom-12 left-2 w-64 bg-[#1c1611] border-2 border-amber-600/80 rounded-t-md shadow-2xl z-[9500] overflow-hidden">
+            <div class="bg-gradient-to-r from-amber-900/60 to-stone-900 p-3 border-b border-stone-700">
+                <div class="font-gothic text-sm text-amber-300">El Escriba Fantasma</div>
+                <div class="text-[11px] text-stone-400">Refugio: Sótano del Gremio Viejo</div>
+            </div>
+            <div class="p-1.5 space-y-1 text-xs">
+                <button onclick="openApp('terminal'); toggleStartMenu()" class="w-full text-left px-3 py-2 hover:bg-amber-500/20 rounded flex items-center gap-2">
+                    <span>⌨️</span> Códice_Terminal.exe
+                </button>
+                <button onclick="openApp('archives'); toggleStartMenu()" class="w-full text-left px-3 py-2 hover:bg-amber-500/20 rounded flex items-center gap-2">
+                    <span>📜</span> Archivo_Real (Pergaminos)
+                </button>
+                <button onclick="openApp('cuervonet'); toggleStartMenu()" class="w-full text-left px-3 py-2 hover:bg-amber-500/20 rounded flex items-center gap-2">
+                    <span>🐦</span> CuervoNet (Mensajes)
+                </button>
+                <button onclick="openApp('radar'); toggleStartMenu()" class="w-full text-left px-3 py-2 hover:bg-amber-500/20 rounded flex items-center gap-2">
+                    <span>⚔️</span> Radar_Sicarios
+                </button>
+                <button onclick="openApp('pregonero'); toggleStartMenu()" class="w-full text-left px-3 py-2 hover:bg-amber-500/20 rounded flex items-center gap-2 text-amber-300 font-bold">
+                    <span>📯</span> Pregonero_Global
+                </button>
+                <div class="border-t border-stone-700 my-1"></div>
+                <button onclick="location.reload()" class="w-full text-left px-3 py-2 hover:bg-red-900/40 text-red-400 rounded flex items-center gap-2">
+                    <span>🔄</span> Reiniciar Sesión
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- BARRA DE TAREAS INFERIOR -->
+    <footer id="taskbar">
+        <div class="flex items-center gap-2">
+            <button onclick="toggleStartMenu()" class="btn-forged font-gothic text-xs sm:text-sm px-3 py-1.5 flex items-center gap-1.5 border-amber-500/70">
+                <span class="text-amber-400">⚜️</span>
+                <span>Códice</span>
+            </button>
+            <div id="openWindowsBar" class="hidden md:flex items-center gap-1.5 text-xs"></div>
+        </div>
+
+        <!-- Indicador de Nivel de Rastreo de Sicarios -->
+        <div class="flex items-center gap-2 sm:gap-3 bg-black/60 border border-stone-700 px-2.5 py-1 rounded">
+            <span class="text-[11px] sm:text-xs text-stone-300 hidden sm:inline">RASTREO GUARDIA NEGRA:</span>
+            <span class="text-[11px] text-red-400 sm:hidden font-bold">RASTREO:</span>
+            <div class="w-24 sm:w-36 h-3 bg-stone-900 rounded-full overflow-hidden border border-stone-600">
+                <div id="traceBarFill" class="h-full bg-gradient-to-r from-amber-500 via-orange-600 to-red-600 transition-all duration-300" style="width: 12%;"></div>
+            </div>
+            <span id="tracePercentText" class="text-xs font-bold text-amber-400 w-9 text-right">12%</span>
+        </div>
+
+        <!-- Reloj del Reino y Control de Audio -->
+        <div class="flex items-center gap-2 text-xs text-stone-300">
+            <button id="btnMute" onclick="toggleAudio()" title="Activar/Silenciar Sonido" class="px-2 py-1 rounded bg-stone-800 hover:bg-stone-700 border border-stone-600">
+                🔊
+            </button>
+            <div class="text-right leading-tight">
+                <div id="kingdomClock" class="font-bold text-amber-300">Vigilia 02:15</div>
+                <div class="text-[10px] text-stone-400 hidden sm:block">14 Oct, 1348</div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ==================== PANTALLAS DE FINALES CINEMÁTICOS ==================== -->
+    <div id="endingScreen" class="hidden fixed inset-0 z-[9999] bg-black flex flex-col items-center justify-center p-6 text-center overflow-y-auto">
+        <div id="endingCard" class="max-w-2xl w-full border-2 p-6 sm:p-10 rounded-lg shadow-2xl space-y-5">
+            <div id="endingBadge" class="inline-block px-3 py-1 rounded text-xs font-bold uppercase tracking-widest"></div>
+            <h1 id="endingTitle" class="font-gothic text-2xl sm:text-4xl"></h1>
+            <div id="endingArt" class="py-3 flex justify-center"></div>
+            <p id="endingStory" class="text-sm sm:text-base leading-relaxed text-stone-200 font-serif"></p>
+            <div id="endingStats" class="text-xs text-stone-400 border-t border-b border-stone-700 py-3"></div>
+            <div class="pt-2">
+                <button onclick="location.reload()" class="btn-forged font-gothic px-6 py-3 text-sm sm:text-base border-amber-400 text-amber-300">
+                    VOLVER A JUGAR (EXPLORAR OTRO FINAL)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ============================================================================
+           MOTOR DE AUDIO PROCEDURAL (WEB AUDIO API) - SIN DEPENDENCIAS EXTERNAS
+           ============================================================================ */
+        const AudioEngine = {
+            ctx: null,
+            muted: false,
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioCtx();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            },
+            playTone(freq, type = 'sine', duration = 0.12, vol = 0.12, slideTo = null) {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    if (slideTo) {
+                        osc.frequency.exponentialRampToValueAtTime(slideTo, this.ctx.currentTime + duration);
+                    }
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch (e) {}
+            },
+            playKey() {
+                this.playTone(320 + Math.random() * 140, 'triangle', 0.04, 0.05);
+            },
+            playAlert() {
+                this.playTone(220, 'sawtooth', 0.25, 0.15, 140);
+                setTimeout(() => this.playTone(180, 'sawtooth', 0.3, 0.15, 110), 180);
+            },
+            playSuccess() {
+                this.playTone(440, 'triangle', 0.15, 0.14);
+                setTimeout(() => this.playTone(554.37, 'triangle', 0.15, 0.14), 110);
+                setTimeout(() => this.playTone(659.25, 'triangle', 0.3, 0.16), 220);
+            },
+            playDoorKnock() {
+                // Golpes graves en la puerta de madera del sótano
+                for (let i = 0; i < 3; i++) {
+                    setTimeout(() => {
+                        this.playTone(95, 'sine', 0.18, 0.35, 38);
+                        this.playTone(65, 'square', 0.12, 0.2, 30);
+                    }, i * 240);
+                }
+            },
+            playBladeSlash() {
+                this.playTone(900, 'sawtooth', 0.35, 0.25, 90);
+            }
+        };
+
+        function toggleAudio() {
+            AudioEngine.muted = !AudioEngine.muted;
+            document.getElementById('btnMute').textContent = AudioEngine.muted ? '🔇' : '🔊';
+        }
+
+        /* ============================================================================
+           ESTADO GLOBAL DEL JUEGO Y BASE DE DATOS NARRATIVA
+           ============================================================================ */
+        const GameState = {
+            started: false,
+            ended: false,
+            traceLevel: 12, // Porcentaje 0 - 100
+            zIndexCounter: 100,
+            minutesElapsed: 135, // 02:15 AM
+            proxyCooldown: 0,
+            purgeCooldown: 0,
+            activePuzzle: null,
+            scannedFiles: false,
+            cuervoStep: 0,
+            knockTriggered: false,
+
+            // Los 4 documentos maestros de corrupción en Valoria
+            documents: [
+                {
+                    id: 'diezmo_sangre',
+                    code: 'DOC-01',
+                    title: 'Libro del Diezmo de Sangre',
+                    author: 'Lord Vane, Tesorero Real',
+                    decrypted: false,
+                    discovered: true,
+                    risk: 8,
+                    puzzleHint: 'Ordena las 4 runas de mayor a menor valor numérico según el sello de oro.',
+                    runes: [
+                        { symbol: 'ᚠ [IX]', val: 9 },
+                        { symbol: 'ᚢ [IV]', val: 4 },
+                        { symbol: 'ᚦ [VII]', val: 7 },
+                        { symbol: 'ᚨ [II]', val: 2 }
+                    ],
+                    expectedOrder: [9, 7, 4, 2],
+                    encryptedText: '0x9F 0x4A [SELLO ALQUÍMICO DEL TESORO] ᛟ ᛉ ᛈ — Cifrado con clave de hierro de la Casa Vane.',
+                    content: `REGISTRO SECRETO DE LA TESORERÍA REAL:\n\n"Mientras el pueblo muere de hambre tras la plaga del trigo, hemos desviado 400.000 monedas de oro de los impuestos de guerra hacia las arcas privadas del Regente Malakor. Los campesinos que no puedan pagar el doble diezmo serán enviados a las minas de azufre sin juicio."`
+                },
+                {
+                    id: 'pacto_inquisidor',
+                    code: 'DOC-02',
+                    title: 'Bula de la Caza Falsa',
+                    author: 'Gran Inquisidor Aurelius',
+                    decrypted: false,
+                    discovered: true,
+                    risk: 10,
+                    puzzleHint: 'Pulsa las runas en orden alfabético arcano: ALFA -> BETA -> GAMMA -> DELTA.',
+                    runes: [
+                        { symbol: 'ᛟ GAMMA', val: 3 },
+                        { symbol: 'ᚹ ALFA', val: 1 },
+                        { symbol: 'ᛏ DELTA', val: 4 },
+                        { symbol: 'ᛒ BETA', val: 2 }
+                    ],
+                    expectedOrder: [1, 2, 3, 4],
+                    encryptedText: '0x7C 0x11 [SELLADO POR EL SANTO OFICIO] ᛞ ᛟ ᛗ — Requiere descifrado en consola.',
+                    content: `ORDEN CONFIDENCIAL DEL GRAN INQUISIDOR:\n\n"No existen brujos en el Distrito Bajo. Hemos fabricado las acusaciones de herejía para expropiar las tierras de los gremios libres de artesanos y entregarlas a los nobles leales a la Corona. Quemen sus talleres al alba."`
+                },
+                {
+                    id: 'veneno_rey',
+                    code: 'DOC-03',
+                    title: 'Fórmula del Acónito Pálido',
+                    author: 'Maestre Boticario Corvus',
+                    decrypted: false,
+                    discovered: false, // Se descubre con el comando 'escanear'
+                    risk: 12,
+                    puzzleHint: 'Suma las dosis: selecciona primero [1], luego [3], después [5] y finalmente [8].',
+                    runes: [
+                        { symbol: '⚗️ [5 gotas]', val: 5 },
+                        { symbol: '⚗️ [1 gota]', val: 1 },
+                        { symbol: '⚗️ [8 gotas]', val: 8 },
+                        { symbol: '⚗️ [3 gotas]', val: 3 }
+                    ],
+                    expectedOrder: [1, 3, 5, 8],
+                    encryptedText: '0x3E 0x88 [ARCHIVO OCULTO DE LA BOTICA REAL] — Cifrado de doble capa.',
+                    content: `BITÁCORA DEL BOTICARIO REAL:\n\n"El buen Rey Aldric no sufre una enfermedad natural. Por orden de su hermano, el Regente Malakor, administro cada noche tres gotas de Acónito Pálido en su cáliz de vino. En tres días el trono quedará vacante y la tiranía será absoluta."`
+                },
+                {
+                    id: 'orden_sicarios',
+                    code: 'DOC-04',
+                    title: 'Contrato de la Guardia Negra',
+                    author: 'Comandante Kaelen',
+                    decrypted: false,
+                    discovered: false, // Se descubre con el comando 'escanear'
+                    risk: 14,
+                    puzzleHint: 'Rompe el código de sangre: pulsa [Norte], [Este], [Sur], [Oeste].',
+                    runes: [
+                        { symbol: '🧭 Sur', val: 3 },
+                        { symbol: '🧭 Norte', val: 1 },
+                        { symbol: '🧭 Oeste', val: 4 },
+                        { symbol: '🧭 Este', val: 2 }
+                    ],
+                    expectedOrder: [1, 2, 3, 4],
+                    encryptedText: '0xFF 0x09 [TRANSMISIÓN MILITAR INTERCEPTADA] — Firma de los Sicarios.',
+                    content: `DECRETO DE EXTERMINIO SILENCIOSO:\n\n"A todos los capitanes de la Guardia Negra: Localizad al agitador conocido como 'El Escriba Fantasma' en el Distrito Bajo. No lo llevéis a las mazmorras. Degolladlo en su guarida y quemad sus telares mecánicos antes de que publique una sola palabra."`
+                }
+            ]
+        };
+
+        /* ============================================================================
+           INICIALIZACIÓN Y GESTIÓN DE VENTANAS
+           ============================================================================ */
+        document.getElementById('btnStartOS').addEventListener('click', () => {
+            AudioEngine.init();
+            AudioEngine.playSuccess();
+            document.getElementById('bootScreen').classList.add('hidden');
+            GameState.started = true;
+            renderArchivesList();
+            renderEvidenceSlots();
+            initCuervoNet();
+            openApp('terminal');
+            startMainGameLoop();
+            showToast('Sistema CódiceOS activo. Los sabuesos de la Inquisición buscan tu señal.', 'warning');
+        });
+
+        function openApp(appId) {
+            AudioEngine.playKey();
+            const win = document.getElementById(`win-${appId}`);
+            if (!win) return;
+            win.classList.remove('hidden');
+            bringToFront(win);
+
+            // Responsividad automática en pantallas pequeñas
+            if (window.innerWidth < 640) {
+                win.style.left = '2vw';
+                win.style.top = '12px';
+                win.style.width = '96vw';
+            }
+
+            if (appId === 'cuervonet') {
+                document.getElementById('msgBadge').classList.add('hidden');
+            }
+            if (appId === 'terminal') {
+                setTimeout(() => document.getElementById('terminalInput').focus(), 50);
+            }
+            updateTaskbarWindows();
+        }
+
+        function closeApp(appId) {
+            AudioEngine.playKey();
+            const win = document.getElementById(`win-${appId}`);
+            if (win) win.classList.add('hidden');
+            updateTaskbarWindows();
+        }
+
+        function bringToFront(winEl) {
+            document.querySelectorAll('.os-window').forEach(w => w.classList.remove('active-win'));
+            GameState.zIndexCounter++;
+            winEl.style.zIndex = GameState.zIndexCounter;
+            winEl.classList.add('active-win');
+        }
+
+        function toggleStartMenu() {
+            AudioEngine.playKey();
+            document.getElementById('startMenu').classList.toggle('hidden');
+        }
+
+        function updateTaskbarWindows() {
+            const bar = document.getElementById('openWindowsBar');
+            bar.innerHTML = '';
+            const apps = [
+                { id: 'terminal', label: 'Terminal' },
+                { id: 'archives', label: 'Archivos' },
+                { id: 'cuervonet', label: 'CuervoNet' },
+                { id: 'radar', label: 'Radar' },
+                { id: 'pregonero', label: 'Pregonero' }
+            ];
+            apps.forEach(app => {
+                const win = document.getElementById(`win-${app.id}`);
+                if (!win.classList.contains('hidden')) {
+                    const btn = document.createElement('button');
+                    btn.className = 'px-2.5 py-1 bg-stone-800 border border-stone-600 rounded text-amber-200 hover:border-amber-400';
+                    btn.textContent = app.label;
+                    btn.onclick = () => bringToFront(win);
+                    bar.appendChild(btn);
+                }
+            });
+        }
+
+        // Sistema de arrastre de ventanas (Ratón y Táctil)
+        let dragTarget = null;
+        let dragOffsetX = 0;
+        let dragOffsetY = 0;
+
+        function startDrag(e, winId) {
+            const win = document.getElementById(winId);
+            bringToFront(win);
+            dragTarget = win;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            dragOffsetX = clientX - win.offsetLeft;
+            dragOffsetY = clientY - win.offsetTop;
+        }
+
+        window.addEventListener('mousemove', handleDragMove);
+        window.addEventListener('touchmove', handleDragMove, { passive: false });
+        window.addEventListener('mouseup', () => dragTarget = null);
+        window.addEventListener('touchend', () => dragTarget = null);
+
+        function handleDragMove(e) {
+            if (!dragTarget) return;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            let newX = clientX - dragOffsetX;
+            let newY = clientY - dragOffsetY;
+            newX = Math.max(0, Math.min(window.innerWidth - 120, newX));
+            newY = Math.max(0, Math.min(window.innerHeight - 90, newY));
+            dragTarget.style.left = newX + 'px';
+            dragTarget.style.top = newY + 'px';
+        }
+
+        /* ============================================================================
+           APLICACIÓN 1: TERMINAL Y PUZLES DE DESCIFRADO
+           ============================================================================ */
+        function printTerminal(htmlText, colorClass = 'text-emerald-400') {
+            const out = document.getElementById('terminalOutput');
+            const line = document.createElement('div');
+            line.className = colorClass;
+            line.innerHTML = htmlText;
+            out.appendChild(line);
+            out.scrollTop = out.scrollHeight;
+        }
+
+        function handleTerminalCommand(e) {
+            e.preventDefault();
+            const input = document.getElementById('terminalInput');
+            const raw = input.value.trim();
+            if (!raw) return;
+            AudioEngine.playKey();
+            printTerminal(`<span class="text-amber-500">escriba@valoria:~$</span> ${escapeHtml(raw)}`, 'text-stone-200');
+            input.value = '';
+
+            const args = raw.toLowerCase().split(/\s+/);
+            const cmd = args[0];
+
+            switch (cmd) {
+                case 'ayuda':
+                case 'help':
+                    printTerminal(`
+                        <div class="border border-stone-700 bg-stone-900/70 p-2 rounded my-1 space-y-1">
+                            <div class="text-amber-300 font-bold">CONJUROS DE RED DISPONIBLES:</div>
+                            <div>• <span class="text-amber-200">escanear</span> — Rastrea pergaminos ocultos en la red del Castillo.</div>
+                            <div>• <span class="text-amber-200">listar</span> — Muestra los códigos de documentos detectados.</div>
+                            <div>• <span class="text-amber-200">descifrar &lt;código&gt;</span> — Inicia ritual de descifrado (ej: <span class="text-white">descifrar doc-01</span>).</div>
+                            <div>• <span class="text-amber-200">proxy</span> — Desvía palomas mensajeras (-18% rastreo).</div>
+                            <div>• <span class="text-amber-200">limpiar_rastro</span> — Quema registros de acceso (-12% rastreo).</div>
+                            <div>• <span class="text-amber-200">estado</span> — Muestra nivel de amenaza de los sicarios.</div>
+                            <div>• <span class="text-amber-200">limpiar</span> — Limpia la pantalla de la consola.</div>
+                        </div>
+                    `);
+                    break;
+
+                case 'limpiar':
+                case 'clear':
+                    document.getElementById('terminalOutput').innerHTML = '';
+                    break;
+
+                case 'escanear':
+                    increaseTrace(6, 'Escaneo activo detectado por los vigías de la Torre.');
+                    if (!GameState.scannedFiles) {
+                        GameState.scannedFiles = true;
+                        GameState.documents.forEach(d => d.discovered = true);
+                        renderArchivesList();
+                        AudioEngine.playSuccess();
+                        printTerminal('¡ÉXITO! Interceptados 2 nuevos pergaminos secretos de alta prioridad: <span class="text-amber-300">DOC-03</span> y <span class="text-amber-300">DOC-04</span>.', 'text-amber-300');
+                        showToast('Nuevos pergaminos secretos añadidos a Archivo_Real.', 'info');
+                    } else {
+                        printTerminal('Escaneo completado. Todos los códices de la red real ya están en tu Archivo_Real (DOC-01 a DOC-04).', 'text-stone-300');
+                    }
+                    break;
+
+                case 'listar':
+                    GameState.documents.forEach(doc => {
+                        if (doc.discovered) {
+                            const status = doc.decrypted 
+                                ? '<span class="text-emerald-400">[DESCIFRADO]</span>' 
+                                : '<span class="text-red-400">[CIFRADO]</span>';
+                            printTerminal(`• <strong>${doc.code}</strong>: ${doc.title} ${status}`, 'text-stone-200');
+                        }
+                    });
+                    break;
+
+                case 'descifrar':
+                    if (!args[1]) {
+                        printTerminal('Uso correcto: <span class="text-amber-300">descifrar doc-01</span> (usa "listar" para ver códigos).', 'text-red-400');
+                        return;
+                    }
+                    startDecryptPuzzle(args[1].toUpperCase());
+                    break;
+
+                case 'proxy':
+                    activateProxyRelay();
+                    break;
+
+                case 'limpiar_rastro':
+                    purgeSystemLogs();
+                    break;
+
+                case 'estado':
+                    printTerminal(`Nivel de rastreo de la Guardia Negra: <strong class="text-red-400">${Math.round(GameState.traceLevel)}%</strong>. Pruebas descifradas: ${getDecryptedCount()}/4.`, 'text-amber-300');
+                    break;
+
+                default:
+                    printTerminal(`Conjuro desconocido: "${escapeHtml(cmd)}". Escribe <span class="text-amber-300">ayuda</span>.`, 'text-red-400');
+            }
+        }
+
+        function startDecryptPuzzle(docCode) {
+            const doc = GameState.documents.find(d => d.code === docCode && d.discovered);
+            if (!doc) {
+                printTerminal(`No se encuentra el archivo "${escapeHtml(docCode)}". Prueba ejecutar <span class="text-amber-300">escanear</span> primero.`, 'text-red-400');
+                return;
+            }
+            if (doc.decrypted) {
+                printTerminal(`El pergamino ${doc.code} ya ha sido descifrado. Léelo en Archivo_Real.`, 'text-emerald-300');
+                return;
+            }
+
+            increaseTrace(doc.risk, `Intento de descifrado sobre ${doc.code}`);
+            GameState.activePuzzle = {
+                doc: doc,
+                step: 0
+            };
+
+            const box = document.getElementById('cipherPuzzleBox');
+            const runesContainer = document.getElementById('puzzleRunes');
+            document.getElementById('puzzleTitle').textContent = `DESCIFRANDO ${doc.code}: ${doc.title}`;
+            document.getElementById('puzzleHint').textContent = doc.puzzleHint;
+            document.getElementById('puzzleProgress').textContent = 'Secuencia: 0 / 4';
+            runesContainer.innerHTML = '';
+
+            doc.runes.forEach(rune => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'btn-forged font-bold text-xs sm:text-sm px-3 py-2 border-amber-500/60';
+                btn.textContent = rune.symbol;
+                btn.onclick = () => handleRuneClick(rune.val, btn);
+                runesContainer.appendChild(btn);
+            });
+
+            box.classList.remove('hidden');
+            printTerminal(`Iniciando ritual de desencriptación para ${doc.code}... Resuelve la secuencia rúnica inferior.`, 'text-amber-300');
+        }
+
+        function handleRuneClick(val, btnEl) {
+            if (!GameState.activePuzzle) return;
+            const { doc, step } = GameState.activePuzzle;
+            const expected = doc.expectedOrder[step];
+
+            if (val === expected) {
+                AudioEngine.playKey();
+                btnEl.disabled = true;
+                btnEl.classList.add('border-emerald-400', 'text-emerald-300');
+                GameState.activePuzzle.step++;
+                document.getElementById('puzzleProgress').textContent = `Secuencia: ${GameState.activePuzzle.step} / 4`;
+
+                if (GameState.activePuzzle.step === 4) {
+                    // ¡Puzle completado!
+                    doc.decrypted = true;
+                    document.getElementById('cipherPuzzleBox').classList.add('hidden');
+                    GameState.activePuzzle = null;
+                    AudioEngine.playSuccess();
+                    printTerminal(`¡SELLO ROTO! <strong>${doc.code} (${doc.title})</strong> ha sido descifrado y añadido al Pregonero Global.`, 'text-emerald-400');
+                    showToast(`Prueba descifrada: ${doc.title}`, 'success');
+                    renderArchivesList();
+                    renderEvidenceSlots();
+                    viewParchment(doc.id);
+                }
+            } else {
+                // Fallo en la secuencia: sube el rastreo
+                AudioEngine.playAlert();
+                increaseTrace(7, 'Fallo en el sello rúnico: alerta enviada a la Inquisición');
+                printTerminal('¡ERROR EN EL SELLO! La trampa arcana ha delatado tu posición (+7% rastreo). Inténtalo de nuevo.', 'text-red-400');
+                // Reiniciar botones del puzle
+                GameState.activePuzzle.step = 0;
+                document.getElementById('puzzleProgress').textContent = 'Secuencia: 0 / 4';
+                document.querySelectorAll('#puzzleRunes button').forEach(b => {
+                    b.disabled = false;
+                    b.classList.remove('border-emerald-400', 'text-emerald-300');
+                });
+            }
+        }
+
+        function cancelPuzzle() {
+            GameState.activePuzzle = null;
+            document.getElementById('cipherPuzzleBox').classList.add('hidden');
+            printTerminal('Ritual de descifrado abortado.', 'text-stone-400');
+        }
+
+        /* ============================================================================
+           APLICACIÓN 2: ARCHIVOS SECRETOS (PERGAMINOS)
+           ============================================================================ */
+        function renderArchivesList() {
+            const list = document.getElementById('archiveList');
+            list.innerHTML = '';
+            GameState.documents.forEach(doc => {
+                if (!doc.discovered) return;
+                const item = document.createElement('button');
+                item.className = 'w-full text-left p-2 rounded border border-stone-700 bg-stone-900/80 hover:border-amber-500 transition flex flex-col gap-0.5';
+                item.onclick = () => viewParchment(doc.id);
+                item.innerHTML = `
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs font-bold text-amber-300">${doc.code}</span>
+                        <span class="text-[10px] px-1.5 rounded ${doc.decrypted ? 'bg-emerald-900 text-emerald-300' : 'bg-red-950 text-red-400'}">
+                            ${doc.decrypted ? 'Descifrado' : 'Cifrado'}
+                        </span>
+                    </div>
+                    <div class="text-xs text-stone-200 truncate">${doc.title}</div>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function viewParchment(docId) {
+            AudioEngine.playKey();
+            const doc = GameState.documents.find(d => d.id === docId);
+            if (!doc) return;
+            const viewer = document.getElementById('parchmentViewer');
+
+            if (doc.decrypted) {
+                viewer.innerHTML = `
+                    <div class="border-b-2 border-[#8c6d46] pb-2 mb-3 flex justify-between items-start">
+                        <div>
+                            <div class="text-xs uppercase tracking-widest text-red-900 font-bold">PRUEBA VERIFICADA • ${doc.code}</div>
+                            <h2 class="text-lg font-bold text-[#1f140b]">${doc.title}</h2>
+                            <div class="text-xs text-[#5c4328]">Firmado por: ${doc.author}</div>
+                        </div>
+                        <span class="text-2xl">⚜️</span>
+                    </div>
+                    <div class="whitespace-pre-line text-sm leading-relaxed text-[#261b12]">${doc.content}</div>
+                `;
+            } else {
+                viewer.innerHTML = `
+                    <div class="text-center py-6 space-y-3">
+                        <div class="text-3xl">🔒</div>
+                        <h3 class="text-base font-bold text-red-900">PERGAMINO PROTEGIDO POR SELLO ARCANO</h3>
+                        <p class="text-xs text-[#4a3520] font-mono bg-[#dfd0b2] p-2 rounded border border-[#b5986b]">${doc.encryptedText}</p>
+                        <p class="text-xs text-[#3b2918]">Para romper este sello debes usar la terminal de comandos.</p>
+                        <button onclick="quickDecryptFromArchive('${doc.code}')" class="btn-forged text-xs font-sans">
+                            Abrir en Códice_Terminal (descifrar ${doc.code.toLowerCase()})
+                        </button>
+                    </div>
+                `;
+            }
+        }
+
+        function quickDecryptFromArchive(code) {
+            openApp('terminal');
+            startDecryptPuzzle(code);
+        }
+
+        /* ============================================================================
+           APLICACIÓN 3: CUERVONET (MENSAJERÍA Y DECISIONES NARRATIVAS)
+           ============================================================================ */
+        const CuervoScripts = [
+            {
+                sender: 'Sombra_del_Gremio (Informante)',
+                type: 'ally',
+                text: 'Escriba, la Guardia Negra acaba de cerrar las puertas de la Ciudadela. Saben que alguien está interceptando los libros contables del Regente. Escanea la red en la terminal para encontrar las pruebas ocultas.',
+                choices: [
+                    { label: 'Responder: "No me detendrán. Mantén vigilado el puente."', traceDelta: -4, reply: 'Entendido. He desviado dos patrullas hacia el puerto viejo (-4% rastreo).' },
+                    { label: 'Responder: "Envíame todo lo que tengas sobre el Boticario."', traceDelta: 3, reply: 'Te he enviado las frecuencias de la botica, pero el mensaje fue arriesgado (+3% rastreo).' }
+                ]
+            },
+            {
+                sender: 'DESCONOCIDO [Canal Interceptado]',
+                type: 'enemy',
+                text: 'Sabemos que te escondes en algún sótano húmedo del Distrito Bajo, rata letrada. Nuestros sabuesos huelen el ozono de tus relés. Ríndete y tu muerte será rápida.',
+                choices: [
+                    { label: 'Inyectar ruido falso en su canal (-8% rastreo)', traceDelta: -8, reply: 'Has saturado los receptores de los sicarios con estática arcana.' },
+                    { label: 'Ignorar y seguir trabajando', traceDelta: 0, reply: 'Mantienes el silencio de radio.' }
+                ]
+            }
+        ];
+
+        function initCuervoNet() {
+            pushCuervoMessage(0);
+            setTimeout(() => {
+                if (!GameState.ended) {
+                    pushCuervoMessage(1);
+                    document.getElementById('msgBadge').classList.remove('hidden');
+                    showToast('Nuevo mensaje interceptado en CuervoNet.', 'danger');
+                }
+            }, 28000);
+        }
+
+        function pushCuervoMessage(index) {
+            const msg = CuervoScripts[index];
+            if (!msg) return;
+            const feed = document.getElementById('cuervoFeed');
+            const choicesBox = document.getElementById('cuervoChoices');
+
+            const card = document.createElement('div');
+            card.className = `p-3 rounded border ${msg.type === 'enemy' ? 'bg-red-950/40 border-red-700' : 'bg-stone-900 border-stone-700'}`;
+            card.innerHTML = `
+                <div class="flex justify-between items-center mb-1">
+                    <span class="text-xs font-bold ${msg.type === 'enemy' ? 'text-red-400' : 'text-sky-400'}">${msg.sender}</span>
+                    <span class="text-[10px] text-stone-500">Ahora</span>
+                </div>
+                <p class="text-xs text-stone-200 leading-relaxed">${msg.text}</p>
+            `;
+            feed.appendChild(card);
+            feed.scrollTop = feed.scrollHeight;
+
+            choicesBox.innerHTML = '';
+            msg.choices.forEach(ch => {
+                const btn = document.createElement('button');
+                btn.className = 'btn-forged text-xs flex-1';
+                btn.textContent = ch.label;
+                btn.onclick = () => {
+                    AudioEngine.playKey();
+                    if (ch.traceDelta < 0) decreaseTrace(Math.abs(ch.traceDelta));
+                    if (ch.traceDelta > 0) increaseTrace(ch.traceDelta);
+                    const replyDiv = document.createElement('div');
+                    replyDiv.className = 'text-xs text-amber-300 italic pl-2 border-l-2 border-amber-500';
+                    replyDiv.textContent = `> ${ch.reply}`;
+                    feed.appendChild(replyDiv);
+                    choicesBox.innerHTML = '<span class="text-[11px] text-stone-500">Canal en espera de nuevas palomas...</span>';
+                };
+                choicesBox.appendChild(btn);
+            });
+        }
+
+        /* ============================================================================
+           APLICACIÓN 4: RADAR DE INQUISICIÓN Y CONTRAMEDIDAS
+           ============================================================================ */
+        function activateProxyRelay() {
+            if (GameState.proxyCooldown > 0) {
+                printTerminal(`Las palomas de desvío aún están volando. Espera ${GameState.proxyCooldown}s.`, 'text-amber-400');
+                return;
+            }
+            AudioEngine.playSuccess();
+            decreaseTrace(18);
+            GameState.proxyCooldown = 18;
+            printTerminal('🕊️ Red de palomas de desvío activada. Señal rebotada por 4 campanarios (-18% rastreo).', 'text-emerald-400');
+            showToast('Señal desviada (-18% rastreo)', 'success');
+        }
+
+        function purgeSystemLogs() {
+            if (GameState.purgeCooldown > 0) {
+                printTerminal(`El brasero alquímico se está enfriando. Espera ${GameState.purgeCooldown}s.`, 'text-amber-400');
+                return;
+            }
+            AudioEngine.playSuccess();
+            decreaseTrace(12);
+            GameState.purgeCooldown = 12;
+            printTerminal('🔥 Registros de pergamino incinerados. Huellas borradas (-12% rastreo).', 'text-emerald-400');
+            showToast('Registros quemados (-12% rastreo)', 'success');
+        }
+
+        /* ============================================================================
+           APLICACIÓN 5: PREGONERO GLOBAL (PANEL DE VICTORIA)
+           ============================================================================ */
+        function getDecryptedCount() {
+            return GameState.documents.filter(d => d.decrypted).length;
+        }
+
+        function renderEvidenceSlots() {
+            const container = document.getElementById('evidenceSlots');
+            container.innerHTML = '';
+            let count = 0;
+
+            GameState.documents.forEach(doc => {
+                if (doc.decrypted) count++;
+                const row = document.createElement('div');
+                row.className = `p-2.5 rounded border flex items-center justify-between ${
+                    doc.decrypted 
+                        ? 'bg-emerald-950/40 border-emerald-500/70 text-emerald-200' 
+                        : 'bg-stone-900/70 border-stone-700 text-stone-500'
+                }`;
+                row.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <span>${doc.decrypted ? '✅' : '🔒'}</span>
+                        <div>
+                            <div class="text-xs font-bold">${doc.code}: ${doc.title}</div>
+                            <div class="text-[10px]">${doc.decrypted ? 'Prueba lista para difusión pública' : 'Requiere descifrado en terminal'}</div>
+                        </div>
+                    </div>
+                    <span class="text-xs font-mono">${doc.decrypted ? 'LISTO' : 'PENDIENTE'}</span>
+                `;
+                container.appendChild(row);
+            });
+
+            const btn = document.getElementById('btnBroadcastTruth');
+            if (count === 4) {
+                btn.disabled = false;
+                btn.classList.add('border-amber-400', 'text-amber-300', 'animate-pulse');
+                btn.textContent = '📯 TRANSMITIR LA VERDAD A TODO EL REINO DE VALORIA';
+            } else {
+                btn.disabled = true;
+                btn.textContent = `🔒 PRUEBAS REUNIDAS: ${count} / 4`;
+            }
+        }
+
+        /* ============================================================================
+           BUCLE PRINCIPAL DE TENSIÓN, RASTREO Y 2 FINALES CINEMÁTICOS
+           ============================================================================ */
+        function increaseTrace(amount, reason = '') {
+            if (GameState.ended) return;
+            GameState.traceLevel = Math.min(100, GameState.traceLevel + amount);
+            updateTraceUI();
+            if (GameState.traceLevel >= 100) {
+                triggerAssassinEnding();
+            }
+        }
+
+        function decreaseTrace(amount) {
+            if (GameState.ended) return;
+            GameState.traceLevel = Math.max(0, GameState.traceLevel - amount);
+            updateTraceUI();
+        }
+
+        function updateTraceUI() {
+            const pct = Math.round(GameState.traceLevel);
+            document.getElementById('traceBarFill').style.width = pct + '%';
+            document.getElementById('tracePercentText').textContent = pct + '%';
+
+            // Actualizar mapa del Radar
+            const line = document.getElementById('radarProgressLine');
+            const statusText = document.getElementById('assassinStatusText');
+            const crt = document.getElementById('crtLayer');
+
+            line.style.width = Math.min(88, Math.max(8, pct * 0.88)) + '%';
+
+            if (pct < 35) {
+                statusText.textContent = 'La Guardia Negra registra la Ciudadela Alta. Tu refugio sigue oculto.';
+                crt.classList.remove('danger-vignette');
+            } else if (pct < 65) {
+                statusText.textContent = '¡ALERTA! Sabuesos y sicarios cruzando el Mercado Central hacia el sur.';
+                crt.classList.remove('danger-vignette');
+            } else if (pct < 85) {
+                statusText.textContent = '¡PELIGRO CRÍTICO! Antorchas de la Guardia Negra descendiendo a las Catacumbas.';
+                crt.classList.add('danger-vignette');
+            } else {
+                statusText.textContent = '¡ESTÁN EN TU PUERTA! ¡USA CONTRAMEDIDAS O TRANSMITE AHORA!';
+                crt.classList.add('danger-vignette');
+                if (!GameState.knockTriggered) {
+                    GameState.knockTriggered = true;
+                    AudioEngine.playDoorKnock();
+                    document.body.classList.add('shake-effect');
+                    setTimeout(() => document.body.classList.remove('shake-effect'), 400);
+                    showToast('¡GOLPES EN LA TRAMPILLA DEL SÓTANO! ¡LA GUARDIA NEGRA HA LLEGADO!', 'danger');
+                }
+            }
+        }
+
+        function startMainGameLoop() {
+            setInterval(() => {
+                if (!GameState.started || GameState.ended) return;
+
+                // Incremento pasivo de rastreo (tensión constante pero justa)
+                increaseTrace(1.15);
+
+                // Reloj del reino
+                GameState.minutesElapsed++;
+                const hrs = String(Math.floor(GameState.minutesElapsed / 60) % 24).padStart(2, '0');
+                const mins = String(GameState.minutesElapsed % 60).padStart(2, '0');
+                document.getElementById('kingdomClock').textContent = `Vigilia ${hrs}:${mins}`;
+
+                // Enfriamiento de botones de sigilo
+                if (GameState.proxyCooldown > 0) {
+                    GameState.proxyCooldown--;
+                    document.getElementById('btnProxyRelay').querySelector('div:last-child').textContent = 
+                        GameState.proxyCooldown > 0 ? `Recargando palomas (${GameState.proxyCooldown}s)...` : 'Reduce rastreo -18% (Listo)';
+                }
+                if (GameState.purgeCooldown > 0) {
+                    GameState.purgeCooldown--;
+                    document.getElementById('btnPurgeLogs').querySelector('div:last-child').textContent = 
+                        GameState.purgeCooldown > 0 ? `Enfriando brasero (${GameState.purgeCooldown}s)...` : 'Reduce rastreo -12% (Listo)';
+                }
+            }, 1000);
+        }
+
+        /* ==================== FINAL 1: REVOLUCIÓN Y CAÍDA DE LA CORONA ==================== */
+        function triggerVictoryEnding() {
+            if (GameState.ended || getDecryptedCount() < 4) return;
+            GameState.ended = true;
+            AudioEngine.playSuccess();
+            setTimeout(() => AudioEngine.playSuccess(), 350);
+
+            const screen = document.getElementById('endingScreen');
+            const card = document.getElementById('endingCard');
+            card.className = 'max-w-2xl w-full border-2 border-amber-400 bg-[#1a140d] p-6 sm:p-10 rounded-lg shadow-2xl space-y-5';
+
+            document.getElementById('endingBadge').className = 'inline-block px-3 py-1 rounded text-xs font-bold uppercase tracking-widest bg-amber-500/20 text-amber-300 border border-amber-400';
+            document.getElementById('endingBadge').textContent = 'FINAL I DE II • LA REVOLUCIÓN DEL CÓDICE';
+
+            document.getElementById('endingTitle').className = 'font-gothic text-2xl sm:text-4xl text-amber-400';
+            document.getElementById('endingTitle').textContent = 'EL AMANECER DE VALORIA LIBRE';
+
+            document.getElementById('endingArt').innerHTML = `
+                <svg class="w-24 h-24 text-amber-400" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="32" cy="32" r="26" stroke="#e5a93c"/>
+                    <path d="M32 12L37 26L52 26L40 35L44 49L32 40L20 49L24 35L12 26L27 26Z" fill="#e5a93c"/>
+                </svg>
+            `;
+
+            document.getElementById('endingStory').textContent = 
+                'Justo cuando las botas de la Guardia Negra resonaban en los peldaños de tu sótano, las campanas de todas las parroquias y los telares de tinta del reino comenzaron a imprimir tus cuatro pergaminos descifrados. Miles de ciudadanos, herreros y soldados rasos rodearon la Ciudadela al leer la traición del Regente Malakor y el envenenamiento del Rey Aldric. Los sicarios soltaron sus ballestas al verse superados. El tirano fue encadenado antes del alba, y tu nombre pasó a la leyenda como El Escriba que derribó un imperio con la verdad.';
+
+            document.getElementById('endingStats').textContent = 
+                `Rastreo final al transmitir: ${Math.round(GameState.traceLevel)}% • Pruebas reveladas: 4/4 • Estado del Escriba: VIVO Y LIBRE`;
+
+            screen.classList.remove('hidden');
+        }
+
+        /* ==================== FINAL 2: LA CUCHILLA EN LA SOMBRA (MUERTE) ==================== */
+        function triggerAssassinEnding() {
+            if (GameState.ended) return;
+            GameState.ended = true;
+            AudioEngine.playDoorKnock();
+            setTimeout(() => AudioEngine.playBladeSlash(), 500);
+
+            const screen = document.getElementById('endingScreen');
+            const card = document.getElementById('endingCard');
+            card.className = 'max-w-2xl w-full border-2 border-red-600 bg-[#170909] p-6 sm:p-10 rounded-lg shadow-2xl space-y-5';
+
+            document.getElementById('endingBadge').className = 'inline-block px-3 py-1 rounded text-xs font-bold uppercase tracking-widest bg-red-900/50 text-red-300 border border-red-500';
+            document.getElementById('endingBadge').textContent = 'FINAL II DE II • LA CUCHILLA EN LA SOMBRA';
+
+            document.getElementById('endingTitle').className = 'font-gothic text-2xl sm:text-4xl text-red-500';
+            document.getElementById('endingTitle').textContent = 'SEÑAL INTERCEPTADA';
+
+            document.getElementById('endingArt').innerHTML = `
+                <svg class="w-24 h-24 text-red-500" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M14 50L50 14M42 14H50V22" stroke="#ef4444" stroke-width="3"/>
+                    <path d="M18 38L26 46" stroke="#ef4444" stroke-width="3"/>
+                    <circle cx="32" cy="32" r="28" stroke="#7f1d1d" stroke-dasharray="4 4"/>
+                </svg>
+            `;
+
+            document.getElementById('endingStory').textContent = 
+                'La madera de la trampilla estalla en astillas. Antes de que puedas pulsar la última tecla de transmisión, tres sombras vestidas con capas de cuero negro irrumpen en la penumbra de tu refugio. El destello frío del acero silencia el zumbido de tus relés arcanos. Al amanecer, la Inquisición anuncia que el sótano ardió por un accidente alquímico, y los crímenes del Regente Malakor quedan sepultados bajo cenizas y sangre.';
+
+            document.getElementById('endingStats').textContent = 
+                `Rastreo alcanzado: 100% • Pruebas descifradas: ${getDecryptedCount()}/4 • Estado del Escriba: EJECUTADO POR LA GUARDIA NEGRA`;
+
+            screen.classList.remove('hidden');
+        }
+
+        /* ============================================================================
+           UTILIDADES DE INTERFAZ
+           ============================================================================ */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const colors = {
+                info: 'bg-[#261f18] border-amber-500 text-amber-100',
+                success: 'bg-[#13261d] border-emerald-500 text-emerald-100',
+                warning: 'bg-[#2b1d10] border-orange-500 text-orange-100',
+                danger: 'bg-[#2e1010] border-red-500 text-red-100 font-bold'
+            };
+            toast.className = `p-3 rounded border-l-4 shadow-xl text-xs transition-opacity duration-300 ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 4500);
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+    </script>
+</body>
+</html>

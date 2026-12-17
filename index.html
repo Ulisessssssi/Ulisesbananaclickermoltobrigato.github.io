@@ -1,0 +1,4727 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CASTILLO DE LAVA — Laberinto Parkour 2D</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Tipografía y estética volcánica / castillo de lava */
+    :root {
+      --bg-dark: #0d0606;
+      --panel-bg: rgba(24, 10, 9, 0.82);
+      --border-glow: rgba(255, 115, 29, 0.3);
+      --ember: #ff6b1a;
+      --lava: #ff3d00;
+      --gold: #fbbf24;
+      --crimson: #fb7185;
+      --jade: #34d399;
+      --ice: #38bdf8;
+      --wing: #fde047;
+      --giant: #c084fc;
+      --poison: #4ade80;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-dark);
+      color: #fff7ed;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Contenedor principal a pantalla completa con ambiente volcánico */
+    #app-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background:
+        radial-gradient(circle at 18% 16%, rgba(255, 107, 26, 0.12), transparent 42%),
+        radial-gradient(circle at 84% 82%, rgba(239, 68, 68, 0.13), transparent 45%),
+        #0d0606;
+      transition: background 0.5s ease;
+    }
+
+    #app-container.theme-poison {
+      background:
+        radial-gradient(circle at 18% 16%, rgba(168, 85, 247, 0.18), transparent 42%),
+        radial-gradient(circle at 84% 82%, rgba(34, 197, 94, 0.14), transparent 45%),
+        #11041d;
+    }
+
+    /* Canvas adaptable al contenedor */
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Botones de estilo juego con gradiente, borde y efecto burbuja/presión */
+    .game-btn {
+      position: relative;
+      border-radius: 14px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+      cursor: pointer;
+    }
+
+    .game-btn:hover {
+      transform: translateY(-2px);
+    }
+
+    .game-btn:active {
+      transform: translateY(1px) scale(0.97);
+    }
+
+    .btn-neon-lava {
+      background: linear-gradient(135deg, rgba(255, 107, 26, 0.34), rgba(220, 38, 38, 0.34));
+      border: 1px solid rgba(251, 146, 60, 0.75);
+      box-shadow: 0 0 22px rgba(255, 94, 26, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      color: #fff7ed;
+    }
+
+    .btn-neon-lava:hover {
+      box-shadow: 0 0 30px rgba(255, 115, 29, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+    }
+
+    .btn-glass {
+      background: rgba(26, 11, 10, 0.82);
+      border: 1px solid rgba(251, 146, 60, 0.24);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      color: #ffedd5;
+    }
+
+    .btn-glass:hover {
+      border-color: rgba(251, 146, 60, 0.55);
+      background: rgba(45, 17, 14, 0.9);
+    }
+
+    /* Controles táctiles en pantalla */
+    .touch-pad-btn {
+      background: rgba(26, 11, 10, 0.76);
+      backdrop-filter: blur(10px);
+      border: 1.5px solid rgba(251, 146, 60, 0.3);
+      border-radius: 18px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff7ed;
+      transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+      touch-action: none;
+    }
+
+    .touch-pad-btn.touch-ice {
+      border-color: rgba(56, 189, 248, 0.42);
+      color: #7dd3fc;
+    }
+
+    .touch-pad-btn.active-touch,
+    .touch-pad-btn:active {
+      transform: scale(0.92);
+      background: rgba(255, 107, 26, 0.34);
+      border-color: #fb923c;
+      box-shadow: 0 0 22px rgba(255, 107, 26, 0.5);
+    }
+
+    .touch-pad-btn.touch-ice.active-touch,
+    .touch-pad-btn.touch-ice:active {
+      background: rgba(56, 189, 248, 0.28);
+      border-color: #38bdf8;
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.55);
+    }
+
+    /* Animación suave del pulso de barras */
+    @keyframes pulseGlow {
+      0%, 100% { filter: brightness(1); }
+      50% { filter: brightness(1.24); }
+    }
+
+    .ready-glow {
+      animation: pulseGlow 1.8s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body>
+  <div id="app-container">
+    <!-- Barra Superior / HUD Minimalista -->
+    <header id="hud-bar" class="pointer-events-none absolute top-0 left-0 right-0 z-20 flex flex-wrap items-center justify-between gap-2 p-2.5 sm:p-4">
+      <!-- Izquierda: Menú / Selector de 10 Niveles + Nivel Secreto y Reinicio -->
+      <div class="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+        <button id="btn-menu" class="game-btn btn-glass px-3 py-2 text-xs sm:text-sm flex items-center gap-1.5" title="Menú de niveles">
+          <svg class="w-4 h-4 text-orange-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+          <span class="hidden sm:inline">Niveles</span>
+        </button>
+
+        <div class="flex flex-wrap items-center gap-0.5 sm:gap-1 bg-stone-950/85 backdrop-blur-md border border-orange-500/25 rounded-xl p-1 max-w-[235px] sm:max-w-none">
+          <button data-level-select="0" class="lvl-pill px-1.5 sm:px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition">1</button>
+          <button data-level-select="1" class="lvl-pill px-1.5 sm:px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition">2</button>
+          <button data-level-select="2" class="lvl-pill px-1.5 sm:px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition">3</button>
+          <button data-level-select="3" class="lvl-pill px-1.5 sm:px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition">4</button>
+          <button data-level-select="4" class="lvl-pill px-1.5 sm:px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition">5</button>
+          <button data-level-select="5" class="lvl-pill px-1.5 sm:px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition">6</button>
+          <button data-level-select="6" class="lvl-pill px-1.5 sm:px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition">7</button>
+          <button data-level-select="7" class="lvl-pill px-1.5 sm:px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition">8</button>
+          <button data-level-select="8" class="lvl-pill px-1.5 sm:px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition">9</button>
+          <button data-level-select="9" class="lvl-pill px-1.5 sm:px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition">10</button>
+          <button data-level-select="10" id="pill-secret" class="lvl-pill px-1.5 sm:px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition flex items-center gap-0.5" title="Nivel Secreto: Castillo de Veneno (15 nexos)">🔒S</button>
+        </div>
+
+        <button id="btn-restart" class="game-btn btn-glass px-2.5 sm:px-3 py-2 text-xs sm:text-sm flex items-center gap-1.5" title="Reiniciar nivel (R)">
+          <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+          </svg>
+          <span class="hidden xl:inline">Reiniciar</span>
+          <span class="mono text-[10px] px-1.5 py-0.5 rounded bg-stone-900 text-orange-200/70 hidden xl:inline">R</span>
+        </button>
+
+        <button id="btn-code" class="game-btn btn-glass px-2.5 sm:px-3 py-2 text-xs sm:text-sm flex items-center gap-1.5" title="Introducir código secreto">
+          <span class="mono text-fuchsia-300 font-bold">#</span>
+          <span class="hidden sm:inline">Código</span>
+        </button>
+      </div>
+
+      <!-- Centro: Nombre del nivel, Cronómetro, Núcleos, Nexos y Caídas -->
+      <div class="flex items-center gap-2 sm:gap-3 bg-stone-950/85 backdrop-blur-md border border-orange-500/30 rounded-2xl px-3 sm:px-4 py-1.5 shadow-lg">
+        <div class="hidden md:flex flex-col pr-2 border-r border-orange-900/60">
+          <span id="hud-realm-label" class="text-[10px] uppercase tracking-wider text-orange-400 font-semibold">Castillo • <span id="hud-level-num">1/10</span></span>
+          <span id="hud-level-name" class="text-xs font-bold text-orange-50 truncate max-w-[175px]">Patio de Ceniza</span>
+        </div>
+
+        <!-- Cronómetro -->
+        <div class="flex items-center gap-1.5">
+          <svg class="w-4 h-4 text-orange-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <circle cx="12" cy="13" r="8"/><path stroke-linecap="round" d="M12 9v4l2.5 2.5M9.5 2h5"/>
+          </svg>
+          <span id="hud-timer" class="mono text-xs sm:text-sm font-bold text-white">00:00.0</span>
+        </div>
+
+        <span class="text-orange-900/80">|</span>
+
+        <!-- Núcleos de Lava / Gemas -->
+        <div class="flex items-center gap-1.5" title="Núcleos de Lava del nivel (Total acumulado)">
+          <svg class="w-4 h-4 text-amber-400 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2L4.5 9.5L12 22L19.5 9.5L12 2ZM12 5.3L16.4 9.7L12 18.1L7.6 9.7L12 5.3Z"/>
+          </svg>
+          <span id="hud-gems" class="mono text-xs sm:text-sm font-bold text-amber-300">0/0</span>
+          <span id="hud-total-gems" class="mono text-[11px] text-orange-300/75 hidden sm:inline">(Σ 0)</span>
+        </div>
+
+        <span class="text-orange-900/80">|</span>
+
+        <!-- Nexos globales (15 para desbloquear Castillo de Veneno) -->
+        <div class="flex items-center gap-1" title="Nexos activados en total (15 desbloquean el Nivel Secreto: Castillo de Veneno)">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-fuchsia-400 shadow-[0_0_8px_#e879f9]"></span>
+          <span id="hud-nexuses" class="mono text-xs sm:text-sm font-bold text-fuchsia-300">0/15</span>
+        </div>
+
+        <span class="text-orange-900/80 hidden sm:inline">|</span>
+
+        <!-- Caídas / Reintentos -->
+        <div class="hidden sm:flex items-center gap-1" title="Caídas / Reintentos">
+          <svg class="w-3.5 h-3.5 text-rose-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"/>
+          </svg>
+          <span id="hud-deaths" class="mono text-xs font-bold text-rose-300">0</span>
+        </div>
+      </div>
+
+      <!-- Derecha: Superpoderes + Hielo + Dash + Sonido -->
+      <div class="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+        <!-- Indicador de Superpoder Activo (Alas Nivel 4 y 9 / Gigante Nivel 8) -->
+        <div id="hud-power-box" class="hidden bg-stone-950/90 backdrop-blur-md border border-amber-400/50 rounded-xl px-2.5 py-1.5 flex items-center gap-2 min-w-[104px] sm:min-w-[132px]">
+          <div class="flex flex-col w-full">
+            <div class="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider mb-1">
+              <span id="hud-power-label" class="text-amber-300">ALAS</span>
+              <span id="hud-power-time" class="mono text-[9px] text-white">12.0s</span>
+            </div>
+            <div class="w-full h-2 bg-stone-900 rounded-full overflow-hidden">
+              <div id="hud-power-bar" class="h-full w-full bg-gradient-to-r from-amber-300 via-fuchsia-400 to-sky-400 rounded-full transition-all duration-75"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Disparar Hielo -->
+        <div class="bg-stone-950/85 backdrop-blur-md border border-sky-400/35 rounded-xl px-2 sm:px-2.5 py-1.5 flex items-center gap-2 min-w-[92px] sm:min-w-[122px]">
+          <div class="flex flex-col w-full">
+            <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider mb-1">
+              <span id="hud-ice-label" class="text-sky-300 flex items-center gap-1">
+                <span>❄ HIELO</span>
+              </span>
+              <span class="mono text-[9px] text-sky-200/70 hidden sm:inline">J/Z/F</span>
+            </div>
+            <div class="w-full h-2 bg-stone-900 rounded-full overflow-hidden">
+              <div id="hud-ice-bar" class="h-full w-full bg-gradient-to-r from-sky-400 via-cyan-300 to-indigo-400 rounded-full transition-all duration-75 ready-glow"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dash -->
+        <div class="bg-stone-950/85 backdrop-blur-md border border-orange-500/25 rounded-xl px-2 sm:px-2.5 py-1.5 flex items-center gap-2 min-w-[92px] sm:min-w-[122px]">
+          <div class="flex flex-col w-full">
+            <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider mb-1">
+              <span id="hud-dash-label" class="text-orange-300">DASH</span>
+              <span class="mono text-[9px] text-orange-200/60 hidden sm:inline">SHIFT/K/X</span>
+            </div>
+            <div class="w-full h-2 bg-stone-900 rounded-full overflow-hidden">
+              <div id="hud-dash-bar" class="h-full w-full bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 rounded-full transition-all duration-75 ready-glow"></div>
+            </div>
+          </div>
+        </div>
+
+        <button id="btn-sound" class="game-btn btn-glass p-2 sm:p-2.5 text-orange-300" title="Activar/Silenciar audio">
+          <svg id="icon-sound-on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+          </svg>
+          <svg id="icon-sound-off" class="w-4 h-4 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Barra de Vida del Jefe Final / Fase 2 (Visible en el Nivel 10) -->
+    <div id="boss-hud" class="pointer-events-none fixed top-16 sm:top-20 left-1/2 -translate-x-1/2 z-20 hidden w-[92%] max-w-xl bg-stone-950/90 backdrop-blur-md border border-rose-500/45 rounded-2xl px-4 py-2.5 shadow-2xl">
+      <div class="flex items-center justify-between text-xs font-extrabold tracking-wider uppercase mb-1.5">
+        <span id="boss-title-label" class="text-rose-300 flex items-center gap-1.5">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
+          <span>SEÑOR DE LA LAVA • IGNIS REX</span>
+        </span>
+        <span id="boss-hp-text" class="mono text-amber-300">100%</span>
+      </div>
+      <div class="w-full h-3 bg-stone-900 rounded-full overflow-hidden border border-rose-900/70">
+        <div id="boss-hp-bar" class="h-full w-full bg-gradient-to-r from-rose-600 via-orange-500 to-amber-400 transition-all duration-150"></div>
+      </div>
+      <div id="boss-phase2-banner" class="hidden mt-2 pt-1.5 border-t border-rose-900/60 flex items-center justify-between text-[11px] font-bold">
+        <span class="text-amber-300">⚠ FASE 2: ¡TECHO DERRUMBÁNDOSE! Aguanta sus ataques:</span>
+        <span id="boss-survive-timer" class="mono text-sm text-rose-300">20.0s</span>
+      </div>
+    </div>
+
+    <!-- Canvas Principal del Juego -->
+    <main class="relative flex-1 w-full h-full overflow-hidden">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Notificación flotante no intrusiva (checkpoints, atajos, núcleos, jefe, nexos) -->
+      <div id="toast-banner" class="pointer-events-none fixed top-28 sm:top-32 left-1/2 -translate-x-1/2 z-20 opacity-0 transition-all duration-300 -translate-y-2">
+        <div class="bg-stone-950/92 backdrop-blur-md border border-amber-400/50 text-amber-200 px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold shadow-xl flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-orange-400 animate-ping"></span>
+          <span id="toast-text">Pebetero encendido</span>
+        </div>
+      </div>
+
+      <!-- Controles Táctiles en Pantalla (Móvil / Tablet / Ratón) -->
+      <div id="touch-controls" class="pointer-events-none fixed bottom-3 left-3 right-3 sm:bottom-5 sm:left-6 sm:right-6 z-20 flex items-end justify-between">
+        <!-- D-Pad Izquierda / Derecha -->
+        <div class="pointer-events-auto flex items-center gap-2 sm:gap-3">
+          <button id="touch-left" class="touch-pad-btn w-13 h-13 sm:w-16 sm:h-16" aria-label="Mover izquierda">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+            </svg>
+          </button>
+          <button id="touch-right" class="touch-pad-btn w-13 h-13 sm:w-16 sm:h-16" aria-label="Mover derecha">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Ayuda rápida central en escritorio -->
+        <div class="hidden xl:flex items-center gap-3 bg-stone-950/78 backdrop-blur-md border border-orange-900/60 rounded-full px-4 py-1.5 text-[11px] text-orange-200/80">
+          <span><strong class="text-white">A/D</strong> o <strong class="text-white">←/→</strong> Mover</span>
+          <span>•</span>
+          <span><strong class="text-amber-300">Espacio/W/↑</strong> Saltar + Wall Jump</span>
+          <span>•</span>
+          <span><strong class="text-orange-400">Shift/K/X</strong> Dash</span>
+          <span>•</span>
+          <span><strong class="text-sky-300">J/Z/F</strong> Disparar Hielo</span>
+          <span>•</span>
+          <span><strong class="text-rose-300">R</strong> Reiniciar</span>
+        </div>
+
+        <!-- Acciones Derecha: Hielo, Dash y Salto -->
+        <div class="pointer-events-auto flex items-center gap-2 sm:gap-2.5">
+          <button id="touch-ice" class="touch-pad-btn touch-ice w-13 h-13 sm:w-16 sm:h-16 flex-col gap-0.5" aria-label="Disparar hielo">
+            <span class="text-lg leading-none">❄</span>
+            <span class="text-[9px] font-extrabold tracking-wider">HIELO</span>
+          </button>
+          <button id="touch-dash" class="touch-pad-btn w-13 h-13 sm:w-16 sm:h-16 flex-col gap-0.5 text-orange-300" aria-label="Dash">
+            <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+            </svg>
+            <span class="text-[9px] font-extrabold tracking-wider">DASH</span>
+          </button>
+          <button id="touch-jump" class="touch-pad-btn w-15 h-15 sm:w-20 sm:h-20 flex-col gap-0.5 text-amber-300" aria-label="Saltar">
+            <svg class="w-6 h-6 sm:w-7 sm:h-7" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/>
+            </svg>
+            <span class="text-[10px] font-extrabold tracking-wider">SALTO</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Modal de Inicio / Selector de 10 Niveles + Secreto -->
+      <div id="menu-overlay" class="fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-4 bg-black/82 backdrop-blur-md overflow-y-auto">
+        <div class="w-full max-w-4xl bg-stone-950/95 border border-orange-500/35 rounded-3xl p-5 sm:p-7 shadow-2xl my-auto">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-orange-500/15 text-orange-300 border border-orange-400/35">
+              Laberinto Parkour 2D • Fortaleza Volcánica
+            </span>
+            <span class="mono text-xs text-fuchsia-300/90" id="menu-nexus-status">Nexos: 0/15 (Castillo de Veneno 🔒)</span>
+          </div>
+
+          <h1 class="text-2xl sm:text-4xl font-black tracking-tight bg-gradient-to-r from-amber-300 via-orange-400 to-rose-400 bg-clip-text text-transparent">
+            CASTILLO DE LAVA
+          </h1>
+          <p class="text-orange-100/80 text-xs sm:text-sm mt-2 leading-relaxed">
+            Cruza fosos de magma, murallas escalables (<span class="text-emerald-300 font-semibold">wall-jump</span>), <span class="text-orange-300 font-semibold">dash</span> direccional, sierras, láseres y enemigos ígneos. Dispara <span class="text-sky-300 font-semibold">rayos de hielo (J/Z/F)</span> para congelar enemigos, derrota al <span class="text-rose-300 font-semibold">Señor de la Lava</span> en el Nivel 10 (Fase 2 de 20s) y activa <span class="text-fuchsia-300 font-semibold">15 nexos en total</span> para desbloquear el <span class="text-emerald-300 font-semibold">Castillo de Veneno</span>.
+          </p>
+
+          <!-- Tarjetas de los Niveles -->
+          <div id="level-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 mt-4"></div>
+
+          <!-- Leyenda de elementos -->
+          <div class="mt-4 pt-3.5 border-t border-orange-950 grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px]">
+            <div class="flex items-center gap-2 bg-stone-900/75 p-2 rounded-xl border border-orange-900/40">
+              <span class="w-3 h-3 rounded-sm bg-emerald-400 shrink-0"></span>
+              <span class="text-orange-100/85">Muro Escalar</span>
+            </div>
+            <div class="flex items-center gap-2 bg-stone-900/75 p-2 rounded-xl border border-orange-900/40">
+              <span class="w-3 h-3 rounded-sm bg-amber-400 shrink-0"></span>
+              <span class="text-orange-100/85">Móvil / Magma</span>
+            </div>
+            <div class="flex items-center gap-2 bg-stone-900/75 p-2 rounded-xl border border-fuchsia-500/40">
+              <span class="w-3 h-3 rounded-full bg-fuchsia-400 shrink-0"></span>
+              <span class="text-fuchsia-200/90">Nexo Secreto</span>
+            </div>
+            <div class="flex items-center gap-2 bg-stone-900/75 p-2 rounded-xl border border-green-500/40">
+              <span class="w-3 h-3 rounded-sm bg-green-400 shrink-0"></span>
+              <span class="text-green-200/90">Veneno Tóxico</span>
+            </div>
+            <div class="flex items-center gap-2 bg-stone-900/75 p-2 rounded-xl border border-sky-500/35 col-span-2 sm:col-span-1">
+              <span class="w-3 h-3 rounded-full bg-sky-400 shrink-0"></span>
+              <span class="text-sky-200 font-semibold">Disparo Hielo</span>
+            </div>
+          </div>
+
+          <div class="mt-5 flex flex-wrap items-center justify-end gap-3">
+            <button id="btn-close-menu" class="game-btn btn-glass px-4 py-2.5 text-sm hidden">
+              Continuar jugando
+            </button>
+            <button id="btn-start-play" class="game-btn btn-neon-lava px-6 py-3 text-sm sm:text-base flex items-center gap-2">
+              <span>Entrar al Castillo</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal de Nivel Completado -->
+      <div id="victory-overlay" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+        <div class="w-full max-w-md bg-stone-950/95 border border-amber-400/45 rounded-3xl p-6 sm:p-7 shadow-2xl text-center">
+          <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-orange-500/15 border border-amber-400/45 flex items-center justify-center text-amber-300">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+          </div>
+          <p id="victory-kicker" class="text-xs uppercase tracking-widest text-amber-400 font-bold">Portal de Obsidiana Abierto</p>
+          <h2 id="victory-title" class="text-2xl sm:text-3xl font-black text-white mt-1">¡Sector Superado!</h2>
+          <p id="victory-subtitle" class="text-xs text-orange-200/75 mt-1 hidden">¡Has derrotado al Señor de la Lava y conquistado el castillo!</p>
+
+          <div class="grid grid-cols-2 gap-3 my-5">
+            <div class="bg-stone-900/85 border border-orange-900/50 rounded-2xl p-3">
+              <div class="text-[11px] text-orange-200/70 uppercase font-semibold">Tiempo</div>
+              <div id="victory-time" class="mono text-lg font-extrabold text-amber-300 mt-0.5">00:00.0</div>
+            </div>
+            <div class="bg-stone-900/85 border border-orange-900/50 rounded-2xl p-3">
+              <div class="text-[11px] text-orange-200/70 uppercase font-semibold">Núcleos</div>
+              <div id="victory-gems" class="mono text-lg font-extrabold text-orange-300 mt-0.5">0/0</div>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2.5 justify-center">
+            <button id="btn-victory-replay" class="game-btn btn-glass px-4 py-2.5 text-sm flex-1">
+              Repetir Nivel
+            </button>
+            <button id="btn-victory-next" class="game-btn btn-neon-lava px-5 py-2.5 text-sm flex-1">
+              Siguiente Nivel →
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <!-- Elementos de audio para música de fondo del Inframundo y Batalla de Boss -->
+  <audio id="bg-music" src="https://jetta.vgmtreasurechest.com/soundtracks/terraria-1.4-official-soundtrack/mlwccvytwg/3-04.%20Underworld.mp3" loop preload="auto"></audio>
+  <audio id="boss-music" src="https://jetta.vgmtreasurechest.com/soundtracks/terraria-1.4-official-soundtrack/nezdavfgzu/3-10.%20Moon%20Lord.mp3" loop preload="auto"></audio>
+
+  <script>
+    /**
+     * =========================================================================
+     * CASTILLO DE LAVA — LABERINTO PARKOUR 2D
+     * Motor completo en HTML5 Canvas + Física Parkour + Hielo + Jefe Final
+     * + Nivel Secreto: Castillo de Veneno (15 Nexos)
+     * =========================================================================
+     */
+
+    const SECRET_NEXUS_REQUIRED = 15;
+    const SECRET_LEVEL_INDEX = 10;
+
+    // -------------------------------------------------------------------------
+    // 1. SISTEMA DE AUDIO SINTETIZADO + MÚSICA (Underworld + Moon Lord Boss)
+    // -------------------------------------------------------------------------
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.bossMode = false;
+        this.bgm = document.getElementById('bg-music');
+        this.bossMusic = document.getElementById('boss-music');
+        if (this.bgm) this.bgm.volume = 0.30;
+        if (this.bossMusic) this.bossMusic.volume = 0.36;
+      }
+
+      getActiveMusicElement() {
+        return this.bossMode && this.bossMusic ? this.bossMusic : this.bgm;
+      }
+
+      setBossMusic(enabled) {
+        this.bossMode = Boolean(enabled);
+        if (this.muted) return;
+        if (this.bossMode) {
+          if (this.bgm && !this.bgm.paused) this.bgm.pause();
+          if (this.bossMusic && this.bossMusic.paused) {
+            this.bossMusic.play().catch(() => {});
+          }
+        } else {
+          if (this.bossMusic && !this.bossMusic.paused) this.bossMusic.pause();
+          if (this.bgm && this.bgm.paused) {
+            this.bgm.play().catch(() => {});
+          }
+        }
+      }
+
+      startMusic() {
+        if (this.muted) return;
+        const active = this.getActiveMusicElement();
+        if (active && active.paused) {
+          active.play().catch(() => {});
+        }
+      }
+
+      ensureContext() {
+        if (this.muted) return null;
+        this.startMusic();
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            try {
+              this.ctx = new AudioCtx();
+            } catch (e) {
+              return null;
+            }
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        if (this.muted) {
+          if (this.bgm) this.bgm.pause();
+          if (this.bossMusic) this.bossMusic.pause();
+        } else {
+          this.startMusic();
+          this.ensureContext();
+        }
+        return this.muted;
+      }
+
+      playJump(isWallJump = false, hasWings = false) {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = hasWings ? 'sine' : (isWallJump ? 'triangle' : 'sine');
+        const baseFreq = hasWings ? 340 : (isWallJump ? 280 : 215);
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 2.35, now + 0.14);
+
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.16);
+      }
+
+      playPowerPickup() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const freqs = [440, 587.33, 783.99, 1046.5];
+        freqs.forEach((f, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          const t = now + idx * 0.055;
+          osc.frequency.setValueAtTime(f, t);
+          gain.gain.setValueAtTime(0.14, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.24);
+        });
+      }
+
+      playSecretUnlock() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const freqs = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+        freqs.forEach((f, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          const t = now + idx * 0.06;
+          osc.frequency.setValueAtTime(f, t);
+          gain.gain.setValueAtTime(0.15, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.3);
+        });
+      }
+
+      playDash() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(540, now);
+        osc.frequency.exponentialRampToValueAtTime(115, now + 0.16);
+
+        gain.gain.setValueAtTime(0.13, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      }
+
+      playIceShoot() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(980, now);
+        osc.frequency.exponentialRampToValueAtTime(340, now + 0.12);
+
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.14);
+      }
+
+      playIceHit(shattered = false) {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const freqs = shattered ? [1240, 880, 620] : [1050, 760];
+        freqs.forEach((f, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          const t = now + idx * 0.035;
+          osc.frequency.setValueAtTime(f, t);
+          osc.frequency.exponentialRampToValueAtTime(f * 0.65, t + 0.09);
+
+          gain.gain.setValueAtTime(0.11, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.11);
+        });
+      }
+
+      playSpring() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(720, now + 0.22);
+
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      }
+
+      playGem() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const notes = [587.33, 880.0, 1174.66];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          const start = now + idx * 0.045;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.12, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.16);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.17);
+        });
+      }
+
+      playCheckpoint() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const freqs = [392.0, 523.25, 659.25];
+        freqs.forEach((f, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          const t = now + i * 0.06;
+          osc.frequency.setValueAtTime(f, t);
+          gain.gain.setValueAtTime(0.13, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.19);
+        });
+      }
+
+      playDeath() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(210, now);
+        osc.frequency.linearRampToValueAtTime(58, now + 0.3);
+
+        gain.gain.setValueAtTime(0.17, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.33);
+      }
+
+      playWin() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const chord = [440.0, 554.37, 659.25, 880.0];
+        chord.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          const t = now + i * 0.08;
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.14, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.4);
+        });
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. DEFINICIÓN DE 10 NIVELES + NIVEL SECRETO 11 (CASTILLO DE VENENO)
+    // -------------------------------------------------------------------------
+    const LEVELS = [
+      // NIVEL 1: Patio de Ceniza
+      {
+        id: 0,
+        name: 'Patio de Ceniza',
+        subtitle: 'Fosos de magma, muros de jade y primer atajo ígneo',
+        difficulty: 'Fácil',
+        bounds: { width: 2550, height: 1120 },
+        spawn: { x: 110, y: 780 },
+        goal: { x: 2370, y: 490, w: 64, h: 90 },
+        platforms: [
+          { x: 0, y: 850, w: 540, h: 270, type: 'solid' },
+          { x: 590, y: 810, w: 250, h: 36, type: 'solid' },
+          { x: 890, y: 520, w: 38, h: 360, type: 'wall' },
+          { x: 1060, y: 420, w: 38, h: 370, type: 'wall' },
+          { x: 890, y: 880, w: 350, h: 240, type: 'solid' },
+          { x: 1230, y: 760, w: 180, h: 28, type: 'moving', moveAxis: 'x', moveRange: 95, moveSpeed: 1.45 },
+          { x: 1560, y: 780, w: 340, h: 340, type: 'solid' },
+          { x: 1160, y: 390, w: 240, h: 24, type: 'oneway' },
+          { x: 1470, y: 330, w: 250, h: 24, type: 'oneway' },
+          { x: 1940, y: 690, w: 220, h: 32, type: 'solid' },
+          { x: 2220, y: 580, w: 330, h: 540, type: 'solid' },
+          { x: -40, y: 0, w: 40, h: 1120, type: 'solid' },
+          { x: 2550, y: 0, w: 40, h: 1120, type: 'solid' }
+        ],
+        nexuses: [
+          { id: 'l1-nx1', x: 1280, y: 335, label: 'Nexo Ceniza' }
+        ],
+        springs: [
+          { x: 775, y: 794, w: 36, h: 16, boostY: -790 },
+          { x: 1815, y: 764, w: 38, h: 16, boostY: -810 }
+        ],
+        hazards: [
+          { x: 540, y: 1035, w: 1360, h: 85, kind: 'lava' },
+          { x: 1900, y: 1035, w: 650, h: 85, kind: 'lava' },
+          { x: 1660, y: 756, w: 72, h: 24, kind: 'spikes' }
+        ],
+        enemies: [],
+        boss: null,
+        checkpoints: [
+          { x: 965, y: 880 },
+          { x: 1600, y: 330 }
+        ],
+        gems: [
+          { x: 430, y: 790, tag: 'Portal Sur' },
+          { x: 980, y: 580, tag: 'Muralla' },
+          { x: 1585, y: 270, tag: 'Atajo Ígneo' },
+          { x: 2035, y: 620, tag: 'Pasarela' }
+        ]
+      },
+
+      // NIVEL 2: Forja de Cadenas
+      {
+        id: 1,
+        name: 'Forja de Cadenas',
+        subtitle: 'Plataformas móviles sobre magma, láseres y ascensos',
+        difficulty: 'Accesible',
+        bounds: { width: 2900, height: 1260 },
+        spawn: { x: 100, y: 920 },
+        goal: { x: 2710, y: 310, w: 64, h: 90 },
+        platforms: [
+          { x: 0, y: 990, w: 440, h: 270, type: 'solid' },
+          { x: 520, y: 920, w: 200, h: 32, type: 'solid' },
+          { x: 790, y: 560, w: 38, h: 430, type: 'wall' },
+          { x: 790, y: 990, w: 560, h: 270, type: 'solid' },
+          { x: 960, y: 660, w: 240, h: 30, type: 'solid' },
+          { x: 1410, y: 820, w: 170, h: 28, type: 'moving', moveAxis: 'y', moveRange: 105, moveSpeed: 1.45 },
+          { x: 1640, y: 670, w: 230, h: 32, type: 'solid' },
+          { x: 1940, y: 590, w: 175, h: 28, type: 'moving', moveAxis: 'x', moveRange: 95, moveSpeed: 1.55 },
+          { x: 2230, y: 360, w: 38, h: 340, type: 'wall' },
+          { x: 2180, y: 700, w: 310, h: 560, type: 'solid' },
+          { x: 2580, y: 400, w: 320, h: 860, type: 'solid' },
+          { x: 1240, y: 440, w: 230, h: 24, type: 'oneway' },
+          { x: 1660, y: 360, w: 230, h: 24, type: 'oneway' },
+          { x: -40, y: 0, w: 40, h: 1260, type: 'solid' },
+          { x: 2900, y: 0, w: 40, h: 1260, type: 'solid' }
+        ],
+        nexuses: [
+          { id: 'l2-nx1', x: 1080, y: 605, label: 'Nexo Forja I' },
+          { id: 'l2-nx2', x: 2350, y: 645, label: 'Nexo Forja II' }
+        ],
+        springs: [
+          { x: 1265, y: 974, w: 38, h: 16, boostY: -835 },
+          { x: 2410, y: 684, w: 38, h: 16, boostY: -810 }
+        ],
+        hazards: [
+          { x: 440, y: 1185, w: 2460, h: 75, kind: 'lava' },
+          { x: 1055, y: 636, w: 56, h: 24, kind: 'spikes' },
+          { x: 1740, y: 540, w: 16, h: 130, kind: 'laser', period: 3.1, phase: 0.2 },
+          { x: 2320, y: 570, w: 16, h: 130, kind: 'laser', period: 3.0, phase: 1.0 },
+          { x: 1980, y: 642, w: 22, h: 22, kind: 'fireball', moveAxis: 'x', moveRange: 65, moveSpeed: 1.75, phase: 0.4 }
+        ],
+        enemies: [],
+        boss: null,
+        checkpoints: [
+          { x: 860, y: 990 },
+          { x: 1720, y: 670 },
+          { x: 2240, y: 700 }
+        ],
+        gems: [
+          { x: 610, y: 850, tag: 'Yunque' },
+          { x: 1350, y: 380, tag: 'Viga Alta' },
+          { x: 1770, y: 300, tag: 'Atajo Forja' },
+          { x: 2010, y: 520, tag: 'Cadena' },
+          { x: 2630, y: 340, tag: 'Cumbre' }
+        ]
+      },
+
+      // NIVEL 3: Galería del Magma
+      {
+        id: 2,
+        name: 'Galería del Magma',
+        subtitle: 'Encadenamiento de muros, láseres y rutas cruzadas',
+        difficulty: 'Media',
+        bounds: { width: 3250, height: 1360 },
+        spawn: { x: 105, y: 1020 },
+        goal: { x: 3070, y: 240, w: 64, h: 90 },
+        platforms: [
+          { x: 0, y: 1090, w: 380, h: 270, type: 'solid' },
+          { x: 450, y: 990, w: 185, h: 30, type: 'moving', moveAxis: 'y', moveRange: 90, moveSpeed: 1.55 },
+          { x: 720, y: 540, w: 36, h: 420, type: 'wall' },
+          { x: 900, y: 440, w: 36, h: 430, type: 'wall' },
+          { x: 700, y: 1040, w: 580, h: 320, type: 'solid' },
+          { x: 1360, y: 820, w: 220, h: 30, type: 'solid' },
+          { x: 1650, y: 700, w: 170, h: 28, type: 'moving', moveAxis: 'x', moveRange: 100, moveSpeed: 1.65 },
+          { x: 1980, y: 660, w: 260, h: 32, type: 'solid' },
+          { x: 1050, y: 380, w: 245, h: 24, type: 'oneway' },
+          { x: 1420, y: 310, w: 245, h: 24, type: 'oneway' },
+          { x: 1800, y: 270, w: 230, h: 24, type: 'oneway' },
+          { x: 2340, y: 320, w: 38, h: 380, type: 'wall' },
+          { x: 2520, y: 240, w: 38, h: 360, type: 'wall' },
+          { x: 2310, y: 700, w: 360, h: 660, type: 'solid' },
+          { x: 2760, y: 330, w: 490, h: 1030, type: 'solid' },
+          { x: -40, y: 0, w: 40, h: 1360, type: 'solid' },
+          { x: 3250, y: 0, w: 40, h: 1360, type: 'solid' }
+        ],
+        nexuses: [
+          { id: 'l3-nx1', x: 1170, y: 325, label: 'Nexo Magma I' },
+          { id: 'l3-nx2', x: 2110, y: 605, label: 'Nexo Magma II' }
+        ],
+        springs: [
+          { x: 1185, y: 1024, w: 38, h: 16, boostY: -860 },
+          { x: 2580, y: 684, w: 38, h: 16, boostY: -840 }
+        ],
+        hazards: [
+          { x: 380, y: 1295, w: 2870, h: 65, kind: 'lava' },
+          { x: 835, y: 1016, w: 96, h: 24, kind: 'spikes' },
+          { x: 2075, y: 636, w: 60, h: 24, kind: 'spikes' },
+          { x: 1455, y: 690, w: 16, h: 130, kind: 'laser', period: 2.9, phase: 0.0 },
+          { x: 1540, y: 180, w: 16, h: 130, kind: 'laser', period: 3.0, phase: 0.9 },
+          { x: 1430, y: 796, w: 22, h: 22, kind: 'fireball', moveAxis: 'x', moveRange: 50, moveSpeed: 1.85, phase: 1.2 }
+        ],
+        enemies: [],
+        boss: null,
+        checkpoints: [
+          { x: 1000, y: 1040 },
+          { x: 2010, y: 660 },
+          { x: 2800, y: 330 }
+        ],
+        gems: [
+          { x: 530, y: 840, tag: 'Ascensor' },
+          { x: 828, y: 520, tag: 'Doble Muro' },
+          { x: 1540, y: 250, tag: 'Atajo Magma' },
+          { x: 1910, y: 210, tag: 'Cornisa' },
+          { x: 2448, y: 340, tag: 'Torreón' },
+          { x: 2950, y: 270, tag: 'Último Impulso' }
+        ]
+      },
+
+      // NIVEL 4: Torre de los Calderos
+      {
+        id: 3,
+        name: 'Torre de los Calderos',
+        subtitle: 'Trampas alternas, calderos móviles y pozo de pinchos',
+        difficulty: 'Media-Alta',
+        bounds: { width: 3400, height: 1420 },
+        spawn: { x: 100, y: 1120 },
+        goal: { x: 3220, y: 260, w: 64, h: 90 },
+        platforms: [
+          { x: 0, y: 1190, w: 440, h: 230, type: 'solid' },
+          { x: 490, y: 1130, w: 480, h: 36, type: 'solid' },
+          { x: 520, y: 840, w: 400, h: 28, type: 'solid' },
+          { x: 1040, y: 620, w: 36, h: 520, type: 'wall' },
+          { x: 1230, y: 520, w: 36, h: 540, type: 'wall' },
+          { x: 1020, y: 1140, w: 460, h: 280, type: 'solid' },
+          { x: 1540, y: 920, w: 175, h: 28, type: 'moving', moveAxis: 'y', moveRange: 105, moveSpeed: 1.6 },
+          { x: 1770, y: 780, w: 280, h: 34, type: 'solid' },
+          { x: 2110, y: 680, w: 175, h: 28, type: 'moving', moveAxis: 'x', moveRange: 105, moveSpeed: 1.75 },
+          { x: 1340, y: 420, w: 255, h: 24, type: 'oneway' },
+          { x: 1710, y: 340, w: 275, h: 24, type: 'oneway' },
+          { x: 2100, y: 290, w: 240, h: 24, type: 'oneway' },
+          { x: 2440, y: 340, w: 38, h: 420, type: 'wall' },
+          { x: 2640, y: 260, w: 38, h: 420, type: 'wall' },
+          { x: 2420, y: 760, w: 380, h: 660, type: 'solid' },
+          { x: 2890, y: 350, w: 510, h: 1070, type: 'solid' },
+          { x: -40, y: 0, w: 40, h: 1420, type: 'solid' },
+          { x: 3400, y: 0, w: 40, h: 1420, type: 'solid' }
+        ],
+        nexuses: [
+          { id: 'l4-nx1', x: 1465, y: 365, label: 'Nexo Caldero I' },
+          { id: 'l4-nx2', x: 2550, y: 705, label: 'Nexo Caldero II' }
+        ],
+        springs: [
+          { x: 1390, y: 1124, w: 38, h: 16, boostY: -870 },
+          { x: 2710, y: 744, w: 38, h: 16, boostY: -850 }
+        ],
+        powerups: [
+          {
+            id: 'wings-lvl4',
+            kind: 'wings',
+            x: 720,
+            y: 785,
+            duration: 14.0,
+            label: 'Alas Ígneas'
+          }
+        ],
+        hazards: [
+          { x: 440, y: 1350, w: 2960, h: 70, kind: 'lava' },
+          { x: 575, y: 1106, w: 60, h: 24, kind: 'spikes' },
+          { x: 775, y: 1106, w: 60, h: 24, kind: 'spikes' },
+          { x: 655, y: 868, w: 68, h: 24, kind: 'ceilingSpikes' },
+          { x: 1115, y: 1116, w: 75, h: 24, kind: 'spikes' },
+          { x: 1890, y: 752, w: 22, h: 22, kind: 'fireball', moveAxis: 'x', moveRange: 70, moveSpeed: 1.9, phase: 0.2 },
+          { x: 1150, y: 780, w: 22, h: 22, kind: 'fireball', moveAxis: 'y', moveRange: 80, moveSpeed: 1.75, phase: 1.5 },
+          { x: 1845, y: 650, w: 16, h: 130, kind: 'laser', period: 2.8, phase: 0.3 },
+          { x: 2545, y: 520, w: 16, h: 150, kind: 'laser', period: 2.9, phase: 1.1 }
+        ],
+        enemies: [],
+        boss: null,
+        checkpoints: [
+          { x: 1080, y: 1140 },
+          { x: 1810, y: 780 },
+          { x: 2930, y: 350 }
+        ],
+        gems: [
+          { x: 700, y: 950, tag: 'Caldero Bajo' },
+          { x: 1150, y: 580, tag: 'Pozo Ígneo' },
+          { x: 1845, y: 280, tag: 'Atajo Caldero' },
+          { x: 2215, y: 230, tag: 'Vuelo Alto' },
+          { x: 2550, y: 310, tag: 'Chimenea' },
+          { x: 3090, y: 290, tag: 'Corona Volcán' }
+        ]
+      },
+
+      // NIVEL 5: Núcleo del Volcán
+      {
+        id: 4,
+        name: 'Núcleo del Volcán',
+        subtitle: 'Guantelete final de trampas, fuego móvil y precisión',
+        difficulty: 'Desafío',
+        bounds: { width: 3650, height: 1480 },
+        spawn: { x: 100, y: 1160 },
+        goal: { x: 3470, y: 220, w: 64, h: 90 },
+        platforms: [
+          { x: 0, y: 1230, w: 380, h: 250, type: 'solid' },
+          { x: 450, y: 1140, w: 175, h: 28, type: 'moving', moveAxis: 'y', moveRange: 100, moveSpeed: 1.75 },
+          { x: 690, y: 1030, w: 360, h: 34, type: 'solid' },
+          { x: 730, y: 750, w: 260, h: 26, type: 'solid' },
+          { x: 1120, y: 620, w: 36, h: 460, type: 'wall' },
+          { x: 1310, y: 500, w: 36, h: 480, type: 'wall' },
+          { x: 1100, y: 1140, w: 440, h: 340, type: 'solid' },
+          { x: 1610, y: 940, w: 175, h: 28, type: 'moving', moveAxis: 'x', moveRange: 100, moveSpeed: 1.85 },
+          { x: 1920, y: 820, w: 300, h: 34, type: 'solid' },
+          { x: 2290, y: 700, w: 175, h: 28, type: 'moving', moveAxis: 'y', moveRange: 110, moveSpeed: 1.8 },
+          { x: 1430, y: 380, w: 250, h: 24, type: 'oneway' },
+          { x: 1790, y: 310, w: 255, h: 24, type: 'oneway' },
+          { x: 2160, y: 250, w: 250, h: 24, type: 'oneway' },
+          { x: 2540, y: 300, w: 38, h: 440, type: 'wall' },
+          { x: 2740, y: 220, w: 38, h: 440, type: 'wall' },
+          { x: 2520, y: 740, w: 380, h: 740, type: 'solid' },
+          { x: 2980, y: 460, w: 220, h: 30, type: 'moving', moveAxis: 'x', moveRange: 75, moveSpeed: 1.9 },
+          { x: 3320, y: 310, w: 330, h: 1170, type: 'solid' },
+          { x: -40, y: 0, w: 40, h: 1480, type: 'solid' },
+          { x: 3650, y: 0, w: 40, h: 1480, type: 'solid' }
+        ],
+        nexuses: [
+          { id: 'l5-nx1', x: 860, y: 695, label: 'Nexo Núcleo I' },
+          { id: 'l5-nx2', x: 1555, y: 325, label: 'Nexo Núcleo II' }
+        ],
+        springs: [
+          { x: 1455, y: 1124, w: 38, h: 16, boostY: -890 },
+          { x: 2810, y: 724, w: 38, h: 16, boostY: -870 }
+        ],
+        hazards: [
+          { x: 380, y: 1405, w: 3270, h: 75, kind: 'lava' },
+          { x: 800, y: 1006, w: 96, h: 24, kind: 'spikes' },
+          { x: 805, y: 776, w: 92, h: 24, kind: 'ceilingSpikes' },
+          { x: 1195, y: 1116, w: 80, h: 24, kind: 'spikes' },
+          { x: 2025, y: 796, w: 64, h: 24, kind: 'spikes' },
+          { x: 1225, y: 780, w: 22, h: 22, kind: 'fireball', moveAxis: 'y', moveRange: 85, moveSpeed: 2.0, phase: 0.0 },
+          { x: 2060, y: 768, w: 22, h: 22, kind: 'fireball', moveAxis: 'x', moveRange: 75, moveSpeed: 2.05, phase: 1.4 },
+          { x: 3075, y: 432, w: 22, h: 22, kind: 'fireball', moveAxis: 'x', moveRange: 55, moveSpeed: 2.1, phase: 0.7 },
+          { x: 1965, y: 690, w: 16, h: 130, kind: 'laser', period: 2.65, phase: 0.1 },
+          { x: 2145, y: 690, w: 16, h: 130, kind: 'laser', period: 2.65, phase: 0.95 },
+          { x: 2645, y: 480, w: 16, h: 150, kind: 'laser', period: 2.75, phase: 0.5 }
+        ],
+        enemies: [],
+        boss: null,
+        checkpoints: [
+          { x: 720, y: 1030 },
+          { x: 1950, y: 820 },
+          { x: 3360, y: 310 }
+        ],
+        gems: [
+          { x: 860, y: 910, tag: 'Brasa' },
+          { x: 1228, y: 560, tag: 'Núcleo Muro' },
+          { x: 1915, y: 250, tag: 'Atajo Núcleo' },
+          { x: 2280, y: 190, tag: 'Cima Ígnea' },
+          { x: 2645, y: 260, tag: 'Forja Final' },
+          { x: 3075, y: 380, tag: 'Puente Magma' },
+          { x: 3420, y: 250, tag: 'Corazón Lava' }
+        ]
+      },
+
+      // NIVEL 6: Abismo de Obsidiana (Con Puerta Secreta del Tesoro de Oro y 5 Nexos)
+      {
+        id: 5,
+        name: 'Abismo de Obsidiana',
+        subtitle: 'Puerta secreta del tesoro de oro con nexos, sierras y hielo',
+        difficulty: 'Nuevo • Media',
+        bounds: { width: 3560, height: 1460 },
+        spawn: { x: 105, y: 1060 },
+        goal: { x: 3360, y: 290, w: 64, h: 90 },
+        platforms: [
+          { x: 0, y: 1130, w: 430, h: 330, type: 'solid' },
+          { x: 500, y: 1040, w: 320, h: 36, type: 'solid' },
+          { x: 890, y: 920, w: 185, h: 30, type: 'moving', moveAxis: 'x', moveRange: 85, moveSpeed: 1.65 },
+          { x: 1160, y: 840, w: 410, h: 38, type: 'solid' },
+          { x: 1640, y: 540, w: 40, h: 360, type: 'wall' },
+          { x: 1840, y: 440, w: 40, h: 380, type: 'wall' },
+          { x: 1620, y: 900, w: 360, h: 560, type: 'solid' },
+          { x: 2060, y: 740, w: 360, h: 36, type: 'solid' },
+          { x: 2490, y: 610, w: 185, h: 30, type: 'moving', moveAxis: 'y', moveRange: 95, moveSpeed: 1.75 },
+          { x: 2760, y: 480, w: 250, h: 34, type: 'solid' },
+          { x: 3180, y: 380, w: 380, h: 1080, type: 'solid' },
+          { x: 1220, y: 450, w: 240, h: 24, type: 'oneway' },
+          { x: 2090, y: 390, w: 260, h: 24, type: 'oneway' },
+
+          // Cámara Secreta del Tesoro de Oro en zona superior izquierda
+          { x: 420, y: 460, w: 340, h: 34, type: 'solid' },
+          { x: 420, y: 240, w: 32, h: 220, type: 'solid' },
+          { x: 728, y: 240, w: 32, h: 140, type: 'solid' },
+          { x: 420, y: 240, w: 340, h: 28, type: 'solid' },
+
+          { x: -40, y: 0, w: 40, h: 1460, type: 'solid' },
+          { x: 3560, y: 0, w: 40, h: 1460, type: 'solid' }
+        ],
+        secretDoor: {
+          x: 728,
+          y: 380,
+          w: 32,
+          h: 80,
+          requiredNexuses: 4
+        },
+        nexuses: [
+          { id: 'nx-1', x: 580, y: 990, label: 'Nexo I' },
+          { id: 'nx-2', x: 1340, y: 400, label: 'Nexo II' },
+          { id: 'nx-3', x: 2220, y: 340, label: 'Nexo III' },
+          { id: 'nx-4', x: 2880, y: 430, label: 'Nexo IV' },
+          { id: 'nx-5', x: 1740, y: 490, label: 'Nexo V' }
+        ],
+        treasureGems: [
+          { x: 485, y: 415, tag: 'Cofre Real I' },
+          { x: 540, y: 415, tag: 'Cofre Real II' },
+          { x: 595, y: 415, tag: 'Cofre Real III' },
+          { x: 650, y: 415, tag: 'Cofre Real IV' },
+          { x: 565, y: 355, tag: 'Corona del Abismo' }
+        ],
+        springs: [
+          { x: 1910, y: 884, w: 38, h: 16, boostY: -865 },
+          { x: 2945, y: 464, w: 38, h: 16, boostY: -820 }
+        ],
+        hazards: [
+          { x: 430, y: 1385, w: 3130, h: 75, kind: 'lava' },
+          { x: 655, y: 1016, w: 60, h: 24, kind: 'spikes' },
+          { x: 1365, y: 816, w: 56, h: 24, kind: 'spikes' },
+          { x: 982, y: 760, w: 28, h: 28, kind: 'saw', moveAxis: 'y', moveRange: 65, moveSpeed: 2.1, phase: 0.4 },
+          { x: 2240, y: 580, w: 28, h: 28, kind: 'saw', moveAxis: 'x', moveRange: 85, moveSpeed: 2.2, phase: 1.1 },
+          { x: 2850, y: 350, w: 16, h: 130, kind: 'laser', period: 2.8, phase: 0.2 }
+        ],
+        enemies: [
+          { id: 'l6-e1', x: 520, y: 1004, w: 32, h: 36, minX: 508, maxX: 635, speed: 95, hp: 2, kind: 'slime' },
+          { id: 'l6-e2', x: 1190, y: 804, w: 32, h: 36, minX: 1170, maxX: 1340, speed: 110, hp: 2, kind: 'slime' },
+          { id: 'l6-e3', x: 2090, y: 704, w: 32, h: 36, minX: 2070, maxX: 2380, speed: 125, hp: 2, kind: 'sentinel' }
+        ],
+        boss: null,
+        checkpoints: [
+          { x: 1190, y: 840 },
+          { x: 2090, y: 740 },
+          { x: 3220, y: 380 }
+        ],
+        gems: [
+          { x: 760, y: 950, tag: 'Foso Obsidiana' },
+          { x: 1740, y: 390, tag: 'Chimenea Sur' },
+          { x: 2580, y: 520, tag: 'Ascensor Abismo' },
+          { x: 3300, y: 320, tag: 'Umbral Oscuro' }
+        ]
+      },
+
+      // NIVEL 7: Puente de los Gárgolas
+      {
+        id: 6,
+        name: 'Puente de los Gárgolas',
+        subtitle: 'Verticalidad, muros escalables, sierras y patrullas ígneas',
+        difficulty: 'Nuevo • Media-Alta',
+        bounds: { width: 3600, height: 1520 },
+        spawn: { x: 100, y: 1180 },
+        goal: { x: 3420, y: 230, w: 64, h: 90 },
+        platforms: [
+          { x: 0, y: 1250, w: 410, h: 270, type: 'solid' },
+          { x: 480, y: 1140, w: 220, h: 32, type: 'moving', moveAxis: 'x', moveRange: 90, moveSpeed: 1.75 },
+          { x: 820, y: 740, w: 38, h: 480, type: 'wall' },
+          { x: 1020, y: 620, w: 38, h: 520, type: 'wall' },
+          { x: 800, y: 1220, w: 360, h: 300, type: 'solid' },
+          { x: 1240, y: 940, w: 340, h: 34, type: 'solid' },
+          { x: 1650, y: 800, w: 180, h: 28, type: 'moving', moveAxis: 'y', moveRange: 110, moveSpeed: 1.85 },
+          { x: 1910, y: 670, w: 380, h: 36, type: 'solid' },
+          { x: 2370, y: 540, w: 180, h: 28, type: 'moving', moveAxis: 'x', moveRange: 95, moveSpeed: 1.9 },
+          { x: 2630, y: 280, w: 38, h: 380, type: 'wall' },
+          { x: 2830, y: 210, w: 38, h: 390, type: 'wall' },
+          { x: 2610, y: 660, w: 340, h: 860, type: 'solid' },
+          { x: 3260, y: 320, w: 340, h: 1200, type: 'solid' },
+          { x: 1260, y: 470, w: 260, h: 24, type: 'oneway' },
+          { x: 1950, y: 380, w: 280, h: 24, type: 'oneway' },
+          { x: -40, y: 0, w: 40, h: 1520, type: 'solid' },
+          { x: 3600, y: 0, w: 40, h: 1520, type: 'solid' }
+        ],
+        nexuses: [
+          { id: 'l7-nx1', x: 1390, y: 420, label: 'Nexo Gárgola I' },
+          { id: 'l7-nx2', x: 2090, y: 615, label: 'Nexo Gárgola II' }
+        ],
+        springs: [
+          { x: 1095, y: 1204, w: 38, h: 16, boostY: -875 },
+          { x: 2890, y: 644, w: 38, h: 16, boostY: -865 }
+        ],
+        hazards: [
+          { x: 410, y: 1445, w: 3190, h: 75, kind: 'lava' },
+          { x: 1380, y: 916, w: 68, h: 24, kind: 'spikes' },
+          { x: 2060, y: 646, w: 64, h: 24, kind: 'spikes' },
+          { x: 1740, y: 630, w: 28, h: 28, kind: 'saw', moveAxis: 'y', moveRange: 80, moveSpeed: 2.25, phase: 0.3 },
+          { x: 2460, y: 400, w: 28, h: 28, kind: 'saw', moveAxis: 'x', moveRange: 80, moveSpeed: 2.3, phase: 1.4 },
+          { x: 1400, y: 810, w: 16, h: 130, kind: 'laser', period: 2.75, phase: 0.4 },
+          { x: 2740, y: 410, w: 16, h: 150, kind: 'laser', period: 2.7, phase: 0.9 }
+        ],
+        enemies: [
+          { id: 'l7-e1', x: 1260, y: 904, w: 32, h: 36, minX: 1250, maxX: 1365, speed: 115, hp: 2, kind: 'sentinel' },
+          { id: 'l7-e2', x: 1930, y: 634, w: 32, h: 36, minX: 1920, maxX: 2045, speed: 120, hp: 2, kind: 'slime' },
+          { id: 'l7-e3', x: 2150, y: 634, w: 32, h: 36, minX: 2140, maxX: 2270, speed: 135, hp: 2, kind: 'sentinel' }
+        ],
+        boss: null,
+        checkpoints: [
+          { x: 920, y: 1220 },
+          { x: 1940, y: 670 },
+          { x: 3300, y: 320 }
+        ],
+        gems: [
+          { x: 920, y: 690, tag: 'Gárgola Sur' },
+          { x: 1390, y: 410, tag: 'Atajo Puente' },
+          { x: 2090, y: 320, tag: 'Mirador Aéreo' },
+          { x: 2460, y: 470, tag: 'Rueda Ígnea' },
+          { x: 2740, y: 230, tag: 'Torre Gárgola' },
+          { x: 3370, y: 260, tag: 'Cima Puente' }
+        ]
+      },
+
+      // NIVEL 8: Cripta de Ceniza (Rediseñado + Plataformas Móviles + Superpoder Gigante)
+      {
+        id: 7,
+        name: 'Cripta de Ceniza',
+        subtitle: 'Bastiones móviles, superpoder Gigante escondido y colisiones sólidas',
+        difficulty: 'Rediseñado • Gigante',
+        bounds: { width: 3820, height: 1560 },
+        spawn: { x: 110, y: 1200 },
+        goal: { x: 3630, y: 260, w: 64, h: 90 },
+        platforms: [
+          { x: 0, y: 1270, w: 460, h: 290, type: 'solid' },
+          { x: 540, y: 1210, w: 210, h: 34, type: 'moving', moveAxis: 'x', moveRange: 80, moveSpeed: 1.45 },
+          { x: 850, y: 1140, w: 430, h: 420, type: 'solid' },
+          { x: 910, y: 920, w: 210, h: 32, type: 'moving', moveAxis: 'x', moveRange: 75, moveSpeed: 1.55 },
+          { x: 1360, y: 680, w: 44, h: 480, type: 'wall' },
+          { x: 1580, y: 560, w: 44, h: 520, type: 'wall' },
+          { x: 1360, y: 1160, w: 440, h: 400, type: 'solid' },
+          { x: 1880, y: 1020, w: 205, h: 32, type: 'moving', moveAxis: 'y', moveRange: 95, moveSpeed: 1.5 },
+          { x: 2150, y: 880, w: 410, h: 40, type: 'solid' },
+          { x: 2640, y: 760, w: 210, h: 32, type: 'moving', moveAxis: 'x', moveRange: 90, moveSpeed: 1.6 },
+          { x: 2920, y: 640, w: 380, h: 40, type: 'solid' },
+          { x: 3020, y: 470, w: 195, h: 30, type: 'moving', moveAxis: 'y', moveRange: 75, moveSpeed: 1.55 },
+          { x: 3460, y: 350, w: 360, h: 1210, type: 'solid' },
+          { x: 1440, y: 460, w: 270, h: 24, type: 'oneway' },
+          { x: 1820, y: 380, w: 280, h: 24, type: 'oneway' },
+          { x: 2220, y: 320, w: 280, h: 24, type: 'oneway' },
+          { x: -40, y: 0, w: 40, h: 1560, type: 'solid' },
+          { x: 3820, y: 0, w: 40, h: 1560, type: 'solid' }
+        ],
+        nexuses: [
+          { id: 'l8-nx1', x: 1960, y: 325, label: 'Nexo Cripta I' },
+          { id: 'l8-nx2', x: 3110, y: 585, label: 'Nexo Cripta II' }
+        ],
+        powerups: [
+          {
+            id: 'giant-lvl8',
+            kind: 'giant',
+            x: 1015,
+            y: 865,
+            duration: 13.0,
+            label: 'Coloso Ígneo'
+          }
+        ],
+        springs: [
+          { x: 1720, y: 1144, w: 40, h: 16, boostY: -875 },
+          { x: 3235, y: 624, w: 40, h: 16, boostY: -840 }
+        ],
+        hazards: [
+          { x: 460, y: 1485, w: 3360, h: 75, kind: 'lava' },
+          { x: 960, y: 1116, w: 64, h: 24, kind: 'spikes' },
+          { x: 2310, y: 856, w: 68, h: 24, kind: 'spikes' },
+          { x: 3050, y: 616, w: 64, h: 24, kind: 'spikes' },
+          { x: 2010, y: 740, w: 28, h: 28, kind: 'saw', moveAxis: 'y', moveRange: 75, moveSpeed: 2.0, phase: 0.3 },
+          { x: 2740, y: 560, w: 28, h: 28, kind: 'saw', moveAxis: 'x', moveRange: 75, moveSpeed: 2.05, phase: 1.1 },
+          { x: 2240, y: 750, w: 16, h: 130, kind: 'laser', period: 2.85, phase: 0.2 },
+          { x: 2430, y: 750, w: 16, h: 130, kind: 'laser', period: 2.85, phase: 1.0 }
+        ],
+        enemies: [
+          { id: 'l8-e1', x: 870, y: 1104, w: 32, h: 36, minX: 858, maxX: 952, speed: 105, hp: 2, kind: 'sentinel' },
+          { id: 'l8-e2', x: 2170, y: 844, w: 32, h: 36, minX: 2160, maxX: 2295, speed: 115, hp: 2, kind: 'sentinel' },
+          { id: 'l8-e3', x: 2400, y: 844, w: 32, h: 36, minX: 2390, maxX: 2535, speed: 120, hp: 2, kind: 'slime' },
+          { id: 'l8-e4', x: 2940, y: 604, w: 32, h: 36, minX: 2930, maxX: 3040, speed: 120, hp: 2, kind: 'sentinel' }
+        ],
+        boss: null,
+        checkpoints: [
+          { x: 1150, y: 1140 },
+          { x: 2200, y: 880 },
+          { x: 3500, y: 350 }
+        ],
+        gems: [
+          { x: 1180, y: 1080, tag: 'Cripta Sólida' },
+          { x: 1575, y: 400, tag: 'Atajo Cripta' },
+          { x: 1960, y: 320, tag: 'Bóveda Aérea' },
+          { x: 2745, y: 690, tag: 'Puente Móvil' },
+          { x: 3115, y: 410, tag: 'Ascensor Cripta' },
+          { x: 3570, y: 290, tag: 'Reliquia Final' }
+        ]
+      },
+
+      // NIVEL 9: Ascenso del Titán (Con Alas Ígneas escondidas en zona alta)
+      {
+        id: 8,
+        name: 'Ascenso del Titán',
+        subtitle: 'Plataformas móviles amplias, alas ocultas en lo alto y ruta volcánica',
+        difficulty: 'Rediseñado • Desafío',
+        bounds: { width: 3960, height: 1600 },
+        spawn: { x: 110, y: 1240 },
+        goal: { x: 3760, y: 220, w: 64, h: 90 },
+        platforms: [
+          { x: 0, y: 1310, w: 450, h: 290, type: 'solid' },
+          { x: 520, y: 1210, w: 215, h: 32, type: 'moving', moveAxis: 'y', moveRange: 95, moveSpeed: 1.65 },
+          { x: 810, y: 1080, w: 420, h: 520, type: 'solid' },
+          { x: 880, y: 860, w: 210, h: 32, type: 'moving', moveAxis: 'x', moveRange: 80, moveSpeed: 1.7 },
+          { x: 1310, y: 760, w: 44, h: 460, type: 'wall' },
+          { x: 1540, y: 620, w: 44, h: 480, type: 'wall' },
+          { x: 1310, y: 1220, w: 430, h: 380, type: 'solid' },
+          { x: 1820, y: 1040, w: 210, h: 32, type: 'moving', moveAxis: 'x', moveRange: 95, moveSpeed: 1.75 },
+          { x: 2110, y: 880, w: 420, h: 40, type: 'solid' },
+          { x: 2610, y: 740, w: 210, h: 32, type: 'moving', moveAxis: 'y', moveRange: 95, moveSpeed: 1.75 },
+          { x: 2890, y: 580, w: 360, h: 38, type: 'solid' },
+          { x: 3320, y: 460, w: 190, h: 30, type: 'moving', moveAxis: 'x', moveRange: 70, moveSpeed: 1.65 },
+          { x: 3600, y: 310, w: 360, h: 1290, type: 'solid' },
+          { x: 1620, y: 450, w: 270, h: 24, type: 'oneway' },
+          { x: 2010, y: 360, w: 280, h: 24, type: 'oneway' },
+          { x: 2420, y: 300, w: 280, h: 24, type: 'oneway' },
+          // Repisa oculta superior para las Alas Ígneas escondidas del Nivel 9
+          { x: 1580, y: 335, w: 145, h: 18, type: 'oneway' },
+          { x: -40, y: 0, w: 40, h: 1600, type: 'solid' },
+          { x: 3960, y: 0, w: 40, h: 1600, type: 'solid' }
+        ],
+        nexuses: [
+          { id: 'l9-nx1', x: 2150, y: 305, label: 'Nexo Titán I' },
+          { id: 'l9-nx2', x: 3070, y: 525, label: 'Nexo Titán II' }
+        ],
+        powerups: [
+          {
+            id: 'wings-lvl9',
+            kind: 'wings',
+            x: 1652,
+            y: 285,
+            duration: 14.0,
+            label: 'Alas Ígneas (Ocultas)',
+            hidden: true
+          }
+        ],
+        springs: [
+          { x: 1660, y: 1204, w: 40, h: 16, boostY: -890 },
+          { x: 3180, y: 564, w: 40, h: 16, boostY: -850 }
+        ],
+        hazards: [
+          { x: 450, y: 1525, w: 3510, h: 75, kind: 'lava' },
+          { x: 960, y: 1056, w: 68, h: 24, kind: 'spikes' },
+          { x: 2270, y: 856, w: 72, h: 24, kind: 'spikes' },
+          { x: 3040, y: 556, w: 64, h: 24, kind: 'spikes' },
+          { x: 1435, y: 860, w: 28, h: 28, kind: 'saw', moveAxis: 'y', moveRange: 85, moveSpeed: 2.15, phase: 0.2 },
+          { x: 2715, y: 540, w: 28, h: 28, kind: 'saw', moveAxis: 'x', moveRange: 75, moveSpeed: 2.2, phase: 1.2 },
+          { x: 2150, y: 750, w: 16, h: 130, kind: 'laser', period: 2.7, phase: 0.1 },
+          { x: 2380, y: 750, w: 16, h: 130, kind: 'laser', period: 2.7, phase: 0.9 },
+          { x: 2960, y: 528, w: 22, h: 22, kind: 'fireball', moveAxis: 'x', moveRange: 45, moveSpeed: 1.9, phase: 0.5 }
+        ],
+        enemies: [
+          { id: 'l9-e1', x: 830, y: 1044, w: 32, h: 36, minX: 820, maxX: 945, speed: 120, hp: 2, kind: 'sentinel' },
+          { id: 'l9-e2', x: 2130, y: 844, w: 32, h: 36, minX: 2120, maxX: 2255, speed: 125, hp: 2, kind: 'sentinel' },
+          { id: 'l9-e3', x: 2360, y: 844, w: 32, h: 36, minX: 2350, maxX: 2505, speed: 130, hp: 2, kind: 'slime' },
+          { id: 'l9-e4', x: 2905, y: 544, w: 32, h: 36, minX: 2895, maxX: 2955, speed: 110, hp: 2, kind: 'sentinel' }
+        ],
+        boss: null,
+        checkpoints: [
+          { x: 850, y: 1080 },
+          { x: 2200, y: 880 },
+          { x: 3640, y: 310 }
+        ],
+        gems: [
+          { x: 985, y: 800, tag: 'Plataforma Titán' },
+          { x: 1750, y: 390, tag: 'Atajo Titán' },
+          { x: 2150, y: 300, tag: 'Cumbre Alta' },
+          { x: 2560, y: 240, tag: 'Vuelo del Titán' },
+          { x: 3415, y: 400, tag: 'Puente Final' },
+          { x: 3700, y: 250, tag: 'Ante-Trono' }
+        ]
+      },
+
+      // NIVEL 10: Trono del Señor de la Lava (Arena + Jefe Final Fase 1 y Fase 2 Derrumbe 20s)
+      {
+        id: 9,
+        name: 'Trono del Señor de la Lava',
+        subtitle: 'Enfrenta a Ignis Rex y sobrevive 20s al derrumbe del techo en Fase 2',
+        difficulty: 'Jefe Final',
+        bounds: { width: 1760, height: 960 },
+        spawn: { x: 160, y: 740 },
+        goal: { x: 1580, y: 690, w: 68, h: 95, lockedUntilBossDefeated: true },
+        platforms: [
+          { x: 0, y: 785, w: 1760, h: 175, type: 'solid' },
+          { x: 260, y: 625, w: 220, h: 24, type: 'oneway' },
+          { x: 640, y: 545, w: 240, h: 24, type: 'oneway' },
+          { x: 1040, y: 545, w: 240, h: 24, type: 'oneway' },
+          { x: 1320, y: 625, w: 200, h: 24, type: 'oneway' },
+          { x: 140, y: 430, w: 34, h: 230, type: 'wall' },
+          { x: 1580, y: 430, w: 34, h: 230, type: 'wall' },
+          { x: -40, y: 0, w: 40, h: 960, type: 'solid' },
+          { x: 1760, y: 0, w: 40, h: 960, type: 'solid' }
+        ],
+        nexuses: [],
+        springs: [
+          { x: 220, y: 769, w: 38, h: 16, boostY: -780 },
+          { x: 1500, y: 769, w: 38, h: 16, boostY: -780 }
+        ],
+        hazards: [
+          { x: 0, y: 905, w: 1760, h: 55, kind: 'lava' },
+          { x: 520, y: 761, w: 56, h: 24, kind: 'spikes' },
+          { x: 1180, y: 761, w: 56, h: 24, kind: 'spikes' }
+        ],
+        enemies: [
+          { id: 'l10-e1', x: 340, y: 749, w: 32, h: 36, minX: 240, maxX: 480, speed: 115, hp: 2, kind: 'slime' },
+          { id: 'l10-e2', x: 1360, y: 749, w: 32, h: 36, minX: 1260, maxX: 1480, speed: 120, hp: 2, kind: 'slime' }
+        ],
+        boss: {
+          name: 'Señor de la Lava • Ignis Rex',
+          x: 920,
+          y: 635,
+          w: 116,
+          h: 150,
+          maxHp: 28,
+          hp: 28,
+          minX: 560,
+          maxX: 1260,
+          baseSpeed: 125,
+          chillTimer: 0,
+          hitFlashTimer: 0,
+          attackTimer: 2.0,
+          minionTimer: 6.5,
+          phase: 1,
+          phase2Timer: 20.0,
+          rockDropTimer: 1.35,
+          crushedByBoulder: false,
+          boulderY: -160,
+          defeated: false
+        },
+        checkpoints: [
+          { x: 200, y: 785 }
+        ],
+        gems: [
+          { x: 370, y: 565, tag: 'Balcón Izquierdo' },
+          { x: 760, y: 485, tag: 'Trono Oeste' },
+          { x: 1160, y: 485, tag: 'Trono Este' },
+          { x: 1420, y: 565, tag: 'Balcón Derecho' }
+        ]
+      },
+
+      // NIVEL 11 (SECRETO): Castillo de Veneno (Tono morado y veneno verde tóxico)
+      {
+        id: 10,
+        name: 'Castillo de Veneno',
+        subtitle: 'Nivel secreto desbloqueado con 15 nexos • Veneno ácido y fortaleza amatista',
+        difficulty: 'SECRETO',
+        theme: 'poison',
+        secret: true,
+        requiredGlobalNexuses: SECRET_NEXUS_REQUIRED,
+        bounds: { width: 6960, height: 1480 },
+        spawn: { x: 105, y: 1120 },
+        goal: { x: 6760, y: 240, w: 68, h: 95 },
+        platforms: [
+          { x: 0, y: 1190, w: 430, h: 290, type: 'solid' },
+          { x: 500, y: 1090, w: 200, h: 32, type: 'moving', moveAxis: 'x', moveRange: 85, moveSpeed: 1.55 },
+          { x: 800, y: 980, w: 360, h: 500, type: 'solid' },
+          { x: 1230, y: 660, w: 40, h: 420, type: 'wall' },
+          { x: 1430, y: 540, w: 40, h: 430, type: 'wall' },
+          { x: 1210, y: 1080, w: 380, h: 400, type: 'solid' },
+          { x: 1680, y: 900, w: 190, h: 30, type: 'moving', moveAxis: 'y', moveRange: 105, moveSpeed: 1.65 },
+          { x: 1950, y: 760, w: 400, h: 38, type: 'solid' },
+          { x: 2430, y: 630, w: 195, h: 30, type: 'moving', moveAxis: 'x', moveRange: 95, moveSpeed: 1.75 },
+          { x: 2720, y: 490, w: 310, h: 36, type: 'solid' },
+          { x: 3120, y: 335, w: 360, h: 1145, type: 'solid' },
+          { x: 1520, y: 420, w: 260, h: 24, type: 'oneway' },
+          { x: 1920, y: 340, w: 260, h: 24, type: 'oneway' },
+          // Segunda mitad (doble de largo)
+          { x: 3480, y: 420, w: 280, h: 36, type: 'solid' },
+          { x: 3860, y: 560, w: 210, h: 30, type: 'moving', moveAxis: 'y', moveRange: 100, moveSpeed: 1.6 },
+          { x: 4160, y: 740, w: 380, h: 38, type: 'solid' },
+          { x: 4620, y: 480, w: 40, h: 420, type: 'wall' },
+          { x: 4820, y: 380, w: 40, h: 420, type: 'wall' },
+          { x: 4600, y: 900, w: 420, h: 580, type: 'solid' },
+          { x: 5120, y: 740, w: 220, h: 30, type: 'moving', moveAxis: 'x', moveRange: 110, moveSpeed: 1.7 },
+          { x: 5460, y: 620, w: 390, h: 38, type: 'solid' },
+          { x: 5940, y: 480, w: 220, h: 30, type: 'moving', moveAxis: 'y', moveRange: 95, moveSpeed: 1.75 },
+          { x: 6260, y: 335, w: 700, h: 1145, type: 'solid' },
+          { x: -40, y: 0, w: 40, h: 1480, type: 'solid' },
+          { x: 6960, y: 0, w: 40, h: 1480, type: 'solid' }
+        ],
+        powerups: [
+          {
+            id: 'wings-poison',
+            kind: 'wings',
+            x: 1650,
+            y: 365,
+            duration: 15.0,
+            label: 'Alas Amatista'
+          }
+        ],
+        springs: [
+          { x: 1515, y: 1064, w: 40, h: 16, boostY: -880 },
+          { x: 2955, y: 474, w: 40, h: 16, boostY: -850 }
+        ],
+        hazards: [
+          { x: 430, y: 1405, w: 6530, h: 75, kind: 'lava' },
+          { x: 960, y: 956, w: 68, h: 24, kind: 'spikes' },
+          { x: 2120, y: 736, w: 68, h: 24, kind: 'spikes' },
+          { x: 1775, y: 690, w: 28, h: 28, kind: 'saw', moveAxis: 'y', moveRange: 85, moveSpeed: 2.15, phase: 0.3 },
+          { x: 2525, y: 460, w: 28, h: 28, kind: 'saw', moveAxis: 'x', moveRange: 80, moveSpeed: 2.25, phase: 1.0 },
+          { x: 2040, y: 630, w: 16, h: 130, kind: 'laser', period: 2.7, phase: 0.2 },
+          { x: 2830, y: 360, w: 16, h: 130, kind: 'laser', period: 2.75, phase: 0.9 },
+          // Nueva trampa: Géiseres de ácido en la segunda mitad
+          { x: 3780, y: 335, w: 44, h: 1070, kind: 'acidGeyser', period: 3.2, phase: 0.2 },
+          { x: 4490, y: 520, w: 44, h: 885, kind: 'acidGeyser', period: 3.0, phase: 1.1 },
+          { x: 5360, y: 440, w: 44, h: 965, kind: 'acidGeyser', period: 2.9, phase: 0.6 },
+          { x: 6180, y: 320, w: 44, h: 1085, kind: 'acidGeyser', period: 3.1, phase: 1.6 }
+        ],
+        enemies: [
+          { id: 'lp-e1', x: 830, y: 944, w: 32, h: 36, minX: 815, maxX: 945, speed: 120, hp: 2, kind: 'poison_slime' },
+          { id: 'lp-e2', x: 1980, y: 724, w: 32, h: 36, minX: 1965, maxX: 2105, speed: 128, hp: 2, kind: 'poison_sentinel' },
+          { id: 'lp-e3', x: 2210, y: 724, w: 32, h: 36, minX: 2200, maxX: 2335, speed: 135, hp: 2, kind: 'poison_slime' },
+          { id: 'lp-e4', x: 2740, y: 454, w: 32, h: 36, minX: 2730, maxX: 2820, speed: 125, hp: 2, kind: 'poison_sentinel' }
+        ],
+        boss: null,
+        checkpoints: [
+          { x: 850, y: 980 },
+          { x: 2000, y: 760 },
+          { x: 3170, y: 335 }
+        ],
+        gems: [
+          { x: 600, y: 980, tag: 'Charco Ácido' },
+          { x: 1330, y: 500, tag: 'Muralla Tóxica' },
+          { x: 1650, y: 270, tag: 'Bóveda Amatista' },
+          { x: 2050, y: 280, tag: 'Corona Veneno' },
+          { x: 2875, y: 420, tag: 'Cáliz Verde' },
+          { x: 3230, y: 275, tag: 'Trono Tóxico' }
+        ]
+      }
+    ];
+
+    // -------------------------------------------------------------------------
+    // 3. MOTOR DE PARTÍCULAS, BRASAS Y EFECTOS VISUALES
+    // -------------------------------------------------------------------------
+    class Particle {
+      constructor(x, y, vx, vy, size, color, life, gravity = 420) {
+        this.x = x;
+        this.y = y;
+        this.vx = vx;
+        this.vy = vy;
+        this.size = size;
+        this.color = color;
+        this.life = life;
+        this.maxLife = life;
+        this.gravity = gravity;
+      }
+
+      update(dt) {
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+        this.vy += this.gravity * dt;
+        this.life -= dt;
+      }
+
+      draw(ctx) {
+        if (this.life <= 0) return;
+        const alpha = Math.max(0, this.life / this.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size * alpha, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. ESTADO PRINCIPAL DEL JUEGO + HIELO + ENEMIGOS + JEFE FINAL + VENENO
+    // -------------------------------------------------------------------------
+    class ParkourGame {
+      constructor() {
+        this.canvas = document.getElementById('game-canvas');
+        this.ctx = this.canvas.getContext('2d');
+        this.sound = new SoundEngine();
+
+        this.bestTimes = {};
+        this.collectedGemIdsByLevel = {};
+        this.activatedNexusIds = new Set();
+        this.secretUnlocked = false;
+        this.deaths = 0;
+
+        this.currentLevelIndex = 0;
+        this.levelTime = 0;
+        this.levelCompleted = false;
+        this.isPausedInMenu = true;
+        this.worldClock = 0;
+        this.hitstopTimer = 0;
+        this.screenShake = 0;
+        this.physicsAccumulator = 0;
+        this.FIXED_DT = 1 / 120;
+
+        this.platforms = [];
+        this.springs = [];
+        this.hazards = [];
+        this.checkpoints = [];
+        this.gems = [];
+        this.nexuses = [];
+        this.treasureGems = [];
+        this.secretDoor = null;
+        this.powerups = [];
+        this.enemies = [];
+        this.iceProjectiles = [];
+        this.enemyProjectiles = [];
+        this.fallingRocks = [];
+        this.boss = null;
+        this.goal = null;
+        this.bounds = { width: 2550, height: 1120 };
+
+        this.player = {
+          x: 100,
+          y: 700,
+          w: 28,
+          h: 38,
+          baseW: 28,
+          baseH: 38,
+          vx: 0,
+          vy: 0,
+          facing: 1,
+          onGround: false,
+          wallSliding: 0,
+          coyoteTimer: 0,
+          jumpBufferTimer: 0,
+          dashCooldown: 0,
+          dashTimer: 0,
+          iceCooldown: 0,
+          invulnTimer: 0,
+          canAirDash: true,
+          powerType: null,
+          powerTimer: 0,
+          powerMaxTimer: 1,
+          wingFlapUsed: false,
+          scaleX: 1,
+          scaleY: 1,
+          trail: [],
+          respawnX: 100,
+          respawnY: 700
+        };
+
+        this.camera = {
+          x: 0,
+          y: 0,
+          smoothness: 8.0
+        };
+
+        this.particles = [];
+        this.embers = [];
+        this.decorations = [];
+        this.initEmbers();
+
+        this.input = {
+          left: false,
+          right: false,
+          up: false,
+          down: false,
+          jumpHeld: false
+        };
+
+        this.toastTimeout = null;
+        this.lastTimestamp = performance.now();
+
+        this.initUI();
+        this.loadLevel(0, false);
+        this.handleResize();
+        this.bindEvents();
+        requestAnimationFrame((ts) => this.loop(ts));
+      }
+
+      isPoisonTheme() {
+        const lvl = LEVELS[this.currentLevelIndex];
+        return Boolean(lvl && lvl.theme === 'poison');
+      }
+
+      initEmbers() {
+        this.embers = [];
+        for (let i = 0; i < 64; i++) {
+          this.embers.push({
+            rx: Math.random(),
+            ry: Math.random(),
+            speedY: 18 + Math.random() * 34,
+            driftFreq: 1 + Math.random() * 2,
+            driftAmp: 10 + Math.random() * 22,
+            phase: Math.random() * Math.PI * 2,
+            size: 1.5 + Math.random() * 2.5
+          });
+        }
+      }
+
+      getTotalCollectedGems() {
+        let sum = 0;
+        for (const key of Object.keys(this.collectedGemIdsByLevel)) {
+          sum += this.collectedGemIdsByLevel[key].size;
+        }
+        return sum;
+      }
+
+      getTotalNexusesCount() {
+        return this.activatedNexusIds.size;
+      }
+
+      isSecretLevelUnlocked() {
+        return this.secretUnlocked || this.getTotalNexusesCount() >= SECRET_NEXUS_REQUIRED;
+      }
+
+      initUI() {
+        const grid = document.getElementById('level-cards-grid');
+        grid.innerHTML = '';
+
+        LEVELS.forEach((lvl, idx) => {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.setAttribute('data-card-index', String(idx));
+          const isBoss = idx === 9;
+          const isSecret = Boolean(lvl.secret);
+          const locked = isSecret && !this.isSecretLevelUnlocked();
+
+          card.className = isSecret
+            ? (locked
+              ? 'text-left p-3 rounded-2xl bg-purple-950/60 border border-fuchsia-500/35 opacity-80 cursor-not-allowed flex flex-col justify-between'
+              : 'text-left p-3 rounded-2xl bg-purple-950/85 hover:bg-purple-900/90 border border-green-400/65 hover:border-fuchsia-400 transition group flex flex-col justify-between')
+            : (isBoss
+              ? 'text-left p-3 rounded-2xl bg-stone-900/90 hover:bg-stone-800/95 border border-rose-500/50 hover:border-amber-400/80 transition group flex flex-col justify-between'
+              : 'text-left p-3 rounded-2xl bg-stone-900/80 hover:bg-stone-800/90 border border-orange-900/50 hover:border-amber-400/65 transition group flex flex-col justify-between');
+
+          const badgeColor = isSecret ? 'text-green-300' : (isBoss ? 'text-rose-300' : (idx >= 5 ? 'text-sky-300' : 'text-orange-400'));
+          const titleText = isSecret && locked ? `🔒 ${lvl.name}` : lvl.name;
+          const footerLeft = isSecret && locked
+            ? `🔒 ${this.getTotalNexusesCount()}/${SECRET_NEXUS_REQUIRED} nexos`
+            : `${lvl.gems.length} núcleos`;
+
+          card.innerHTML = `
+            <div>
+              <div class="flex items-center justify-between text-[10px] font-bold mb-1 gap-1">
+                <span class="${badgeColor}">${isSecret ? 'SECRETO' : `NIVEL ${idx + 1}`}</span>
+                <span class="px-1.5 py-0.5 rounded-full bg-stone-950 text-amber-200/90 border border-orange-900/40 truncate max-w-[90px]">${lvl.difficulty}</span>
+              </div>
+              <div class="font-extrabold text-white text-xs sm:text-sm group-hover:text-amber-200 transition leading-tight">${titleText}</div>
+              <div class="text-[11px] text-orange-100/65 mt-1 leading-snug line-clamp-2">${lvl.subtitle}</div>
+            </div>
+            <div class="mt-2.5 pt-2 border-t border-orange-950/80 flex items-center justify-between text-[10px] mono text-orange-200/70">
+              <span>${footerLeft}</span>
+              <span id="card-best-${idx}" class="text-emerald-400">${this.bestTimes[idx] ? this.formatTime(this.bestTimes[idx]) : '--:--.-'}</span>
+            </div>
+          `;
+          card.addEventListener('click', () => {
+            if (isSecret && !this.isSecretLevelUnlocked()) {
+              this.showToast(`🔒 Nivel secreto bloqueado: reúne ${SECRET_NEXUS_REQUIRED} nexos (${this.getTotalNexusesCount()}/${SECRET_NEXUS_REQUIRED})`);
+              return;
+            }
+            this.sound.ensureContext();
+            this.loadLevel(idx, true);
+            this.hideMenu();
+          });
+          grid.appendChild(card);
+        });
+
+        this.updateLevelPills();
+      }
+
+      updateLevelPills() {
+        const unlocked = this.isSecretLevelUnlocked();
+        const totalNx = this.getTotalNexusesCount();
+
+        document.querySelectorAll('.lvl-pill').forEach((btn) => {
+          const idx = Number(btn.getAttribute('data-level-select'));
+          if (idx === SECRET_LEVEL_INDEX) {
+            btn.textContent = unlocked ? '☠S' : '🔒S';
+            btn.title = unlocked
+              ? 'Nivel Secreto: Castillo de Veneno (Desbloqueado)'
+              : `Nivel Secreto: Castillo de Veneno (${totalNx}/${SECRET_NEXUS_REQUIRED} nexos)`;
+          }
+          if (idx === this.currentLevelIndex) {
+            btn.className = idx === SECRET_LEVEL_INDEX
+              ? 'lvl-pill px-1.5 sm:px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition bg-green-400 text-stone-950 shadow-sm'
+              : 'lvl-pill px-1.5 sm:px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition bg-amber-400 text-stone-950 shadow-sm';
+          } else if (idx === SECRET_LEVEL_INDEX && !unlocked) {
+            btn.className = 'lvl-pill px-1.5 sm:px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition text-fuchsia-300/60 bg-purple-950/50';
+          } else if (idx === SECRET_LEVEL_INDEX && unlocked) {
+            btn.className = 'lvl-pill px-1.5 sm:px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition text-green-300 bg-purple-900/70 hover:bg-purple-800';
+          } else {
+            btn.className = 'lvl-pill px-1.5 sm:px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition text-orange-200/80 hover:bg-stone-800';
+          }
+        });
+
+        const statusEl = document.getElementById('menu-nexus-status');
+        if (statusEl) {
+          statusEl.textContent = unlocked
+            ? `Nexos: ${totalNx}/${SECRET_NEXUS_REQUIRED} (Castillo de Veneno ¡DESBLOQUEADO!)`
+            : `Nexos: ${totalNx}/${SECRET_NEXUS_REQUIRED} (Castillo de Veneno 🔒)`;
+        }
+
+        LEVELS.forEach((_, idx) => {
+          const el = document.getElementById(`card-best-${idx}`);
+          if (el && this.bestTimes[idx]) {
+            el.textContent = this.formatTime(this.bestTimes[idx]);
+          }
+        });
+      }
+
+      bindEvents() {
+        window.addEventListener('resize', () => this.handleResize());
+
+        window.addEventListener('keydown', (e) => {
+          if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+            e.preventDefault();
+          }
+
+          this.sound.ensureContext();
+
+          if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.input.left = true;
+          if (e.code === 'ArrowRight' || e.code === 'KeyD') this.input.right = true;
+          if (e.code === 'ArrowUp' || e.code === 'KeyW') this.input.up = true;
+          if (e.code === 'ArrowDown' || e.code === 'KeyS') this.input.down = true;
+
+          if ((e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') && !e.repeat) {
+            this.input.jumpHeld = true;
+            if (!this.isPausedInMenu) {
+              this.player.jumpBufferTimer = 0.14;
+            }
+          }
+
+          if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyK' || e.code === 'KeyX') && !e.repeat) {
+            if (!this.isPausedInMenu) {
+              this.triggerDash();
+            }
+          }
+
+          if ((e.code === 'KeyJ' || e.code === 'KeyZ' || e.code === 'KeyF') && !e.repeat) {
+            if (!this.isPausedInMenu) {
+              this.shootIce();
+            }
+          }
+
+          if (e.code === 'KeyR' && !e.repeat) {
+            this.loadLevel(this.currentLevelIndex, true);
+            this.showToast('Nivel reiniciado');
+          }
+
+          if (e.code === 'Escape') {
+            if (this.isPausedInMenu) this.hideMenu();
+            else this.openMenu();
+          }
+        });
+
+        window.addEventListener('keyup', (e) => {
+          if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.input.left = false;
+          if (e.code === 'ArrowRight' || e.code === 'KeyD') this.input.right = false;
+          if (e.code === 'ArrowUp' || e.code === 'KeyW') this.input.up = false;
+          if (e.code === 'ArrowDown' || e.code === 'KeyS') this.input.down = false;
+
+          if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+            this.input.jumpHeld = false;
+            if (this.player.vy < -180 && this.player.dashTimer <= 0) {
+              this.player.vy *= 0.58;
+            }
+          }
+        });
+
+        document.getElementById('btn-restart').addEventListener('click', () => {
+          this.sound.ensureContext();
+          this.loadLevel(this.currentLevelIndex, true);
+          this.showToast('Nivel reiniciado');
+        });
+
+        document.getElementById('btn-code').addEventListener('click', () => {
+          this.sound.ensureContext();
+          const code = window.prompt('Introduce un código secreto:');
+          if (code === null) return;
+          if (code.trim() === '11') {
+            this.secretUnlocked = true;
+            this.sound.playSecretUnlock();
+            this.updateLevelPills();
+            this.initUI();
+            this.showToast('¡Código 11 aceptado! Nivel Secreto "Castillo de Veneno" DESBLOQUEADO');
+          } else {
+            this.showToast('Código incorrecto');
+          }
+        });
+
+        document.getElementById('btn-menu').addEventListener('click', () => {
+          this.openMenu();
+        });
+
+        document.getElementById('btn-close-menu').addEventListener('click', () => {
+          this.sound.ensureContext();
+          this.hideMenu();
+        });
+
+        document.getElementById('btn-start-play').addEventListener('click', () => {
+          this.sound.ensureContext();
+          this.hideMenu();
+        });
+
+        document.querySelectorAll('.lvl-pill').forEach((pill) => {
+          pill.addEventListener('click', () => {
+            this.sound.ensureContext();
+            const idx = Number(pill.getAttribute('data-level-select'));
+            if (idx === SECRET_LEVEL_INDEX && !this.isSecretLevelUnlocked()) {
+              this.showToast(`🔒 Nivel secreto bloqueado: necesitas ${SECRET_NEXUS_REQUIRED} nexos (${this.getTotalNexusesCount()}/${SECRET_NEXUS_REQUIRED})`);
+              return;
+            }
+            this.loadLevel(idx, true);
+            this.hideMenu();
+          });
+        });
+
+        document.getElementById('btn-sound').addEventListener('click', () => {
+          const muted = this.sound.toggleMute();
+          document.getElementById('icon-sound-on').classList.toggle('hidden', muted);
+          document.getElementById('icon-sound-off').classList.toggle('hidden', !muted);
+        });
+
+        document.getElementById('btn-victory-replay').addEventListener('click', () => {
+          this.hideVictory();
+          this.loadLevel(this.currentLevelIndex, true);
+        });
+
+        document.getElementById('btn-victory-next').addEventListener('click', () => {
+          this.hideVictory();
+          let nextIdx = this.currentLevelIndex + 1;
+          if (nextIdx === SECRET_LEVEL_INDEX && !this.isSecretLevelUnlocked()) {
+            nextIdx = 0;
+          } else if (nextIdx >= LEVELS.length) {
+            nextIdx = 0;
+          }
+          this.loadLevel(nextIdx, true);
+        });
+
+        this.bindTouchButton('touch-left', (active) => { this.input.left = active; });
+        this.bindTouchButton('touch-right', (active) => { this.input.right = active; });
+        this.bindTouchButton('touch-jump', (active) => {
+          this.input.jumpHeld = active;
+          if (active && !this.isPausedInMenu) {
+            this.sound.ensureContext();
+            this.player.jumpBufferTimer = 0.14;
+          } else if (!active && this.player.vy < -180 && this.player.dashTimer <= 0) {
+            this.player.vy *= 0.58;
+          }
+        });
+        this.bindTouchButton('touch-dash', (active) => {
+          if (active && !this.isPausedInMenu) {
+            this.sound.ensureContext();
+            this.triggerDash();
+          }
+        });
+        this.bindTouchButton('touch-ice', (active) => {
+          if (active && !this.isPausedInMenu) {
+            this.sound.ensureContext();
+            this.shootIce();
+          }
+        });
+      }
+
+      bindTouchButton(id, onStateChange) {
+        const el = document.getElementById(id);
+        if (!el) return;
+
+        const setState = (val) => {
+          el.classList.toggle('active-touch', val);
+          onStateChange(val);
+        };
+
+        el.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          setState(true);
+        }, { passive: false });
+
+        el.addEventListener('touchend', (e) => {
+          e.preventDefault();
+          setState(false);
+        }, { passive: false });
+
+        el.addEventListener('touchcancel', () => setState(false));
+
+        el.addEventListener('mousedown', () => setState(true));
+        window.addEventListener('mouseup', () => setState(false));
+      }
+
+      handleResize() {
+        const parent = this.canvas.parentElement;
+        if (!parent) return;
+        const rect = parent.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        this.canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        this.viewWidth = rect.width;
+        this.viewHeight = rect.height;
+      }
+
+      openMenu() {
+        this.isPausedInMenu = true;
+        this.initUI();
+        document.getElementById('btn-close-menu').classList.remove('hidden');
+        document.getElementById('menu-overlay').classList.remove('hidden');
+      }
+
+      hideMenu() {
+        this.isPausedInMenu = false;
+        document.getElementById('menu-overlay').classList.add('hidden');
+      }
+
+      showVictory() {
+        this.levelCompleted = true;
+        const lvl = LEVELS[this.currentLevelIndex];
+        const collected = this.gems.filter((g) => g.collected).length;
+        const totalGems = this.gems.length;
+        const isFinalBossLevel = this.currentLevelIndex === 9;
+        const isSecretLevel = this.currentLevelIndex === SECRET_LEVEL_INDEX;
+
+        if (!this.bestTimes[this.currentLevelIndex] || this.levelTime < this.bestTimes[this.currentLevelIndex]) {
+          this.bestTimes[this.currentLevelIndex] = this.levelTime;
+        }
+        this.updateLevelPills();
+
+        document.getElementById('victory-kicker').textContent = isSecretLevel
+          ? '¡Castillo de Veneno Conquistado!'
+          : (isFinalBossLevel ? '¡Señor de la Lava Derrotado!' : 'Portal de Obsidiana Abierto');
+        document.getElementById('victory-title').textContent = isSecretLevel
+          ? '¡Leyenda Tóxica!'
+          : (isFinalBossLevel ? '¡Castillo Conquistado!' : `${lvl.name} Superado`);
+        document.getElementById('victory-subtitle').classList.toggle('hidden', !(isFinalBossLevel || isSecretLevel));
+        document.getElementById('victory-time').textContent = this.formatTime(this.levelTime);
+        document.getElementById('victory-gems').textContent = `${collected}/${totalGems}`;
+
+        const nextBtn = document.getElementById('btn-victory-next');
+        if (this.currentLevelIndex < 9) {
+          nextBtn.textContent = 'Siguiente Nivel →';
+        } else if (this.currentLevelIndex === 9 && this.isSecretLevelUnlocked()) {
+          nextBtn.textContent = 'Entrar al Nivel Secreto →';
+        } else {
+          nextBtn.textContent = 'Volver al Nivel 1 ↻';
+        }
+
+        const overlay = document.getElementById('victory-overlay');
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+      }
+
+      hideVictory() {
+        this.levelCompleted = false;
+        const overlay = document.getElementById('victory-overlay');
+        overlay.classList.add('hidden');
+        overlay.classList.remove('flex');
+      }
+
+      showToast(message) {
+        const banner = document.getElementById('toast-banner');
+        const textEl = document.getElementById('toast-text');
+        textEl.textContent = message;
+        banner.classList.remove('opacity-0', '-translate-y-2');
+        banner.classList.add('opacity-100', 'translate-y-0');
+
+        clearTimeout(this.toastTimeout);
+        this.toastTimeout = setTimeout(() => {
+          banner.classList.remove('opacity-100', 'translate-y-0');
+          banner.classList.add('opacity-0', '-translate-y-2');
+        }, 2150);
+      }
+
+      loadLevel(index, startPlaying = true) {
+        if (index === SECRET_LEVEL_INDEX && !this.isSecretLevelUnlocked()) {
+          this.showToast(`🔒 Reúne ${SECRET_NEXUS_REQUIRED} nexos para desbloquear el Castillo de Veneno`);
+          return;
+        }
+
+        this.currentLevelIndex = Math.max(0, Math.min(LEVELS.length - 1, index));
+        const lvl = LEVELS[this.currentLevelIndex];
+        const isPoison = lvl.theme === 'poison';
+
+        document.getElementById('app-container').classList.toggle('theme-poison', isPoison);
+
+        if (!this.collectedGemIdsByLevel[this.currentLevelIndex]) {
+          this.collectedGemIdsByLevel[this.currentLevelIndex] = new Set();
+        }
+        const savedGems = this.collectedGemIdsByLevel[this.currentLevelIndex];
+
+        this.bounds = { ...lvl.bounds };
+        this.levelTime = 0;
+        this.physicsAccumulator = 0;
+        this.levelCompleted = false;
+        this.hideVictory();
+
+        this.platforms = lvl.platforms.map((p) => ({
+          ...p,
+          baseX: p.x,
+          baseY: p.y,
+          prevX: p.x,
+          prevY: p.y,
+          phase: Math.random() * Math.PI * 2
+        }));
+
+        this.springs = lvl.springs.map((s) => ({ ...s, compressTimer: 0 }));
+        this.hazards = lvl.hazards.map((h) => ({
+          ...h,
+          baseX: h.x,
+          baseY: h.y,
+          angle: 0,
+          active: true
+        }));
+        this.checkpoints = lvl.checkpoints.map((cp, idx) => ({
+          id: idx,
+          x: cp.x,
+          y: cp.y,
+          activated: false
+        }));
+        this.gems = lvl.gems.map((g, idx) => ({
+          id: idx,
+          x: g.x,
+          y: g.y,
+          tag: g.tag || '',
+          collected: savedGems.has(idx),
+          bobPhase: idx * 0.9
+        }));
+
+        this.nexuses = (lvl.nexuses || []).map((nx, idx) => ({
+          ...nx,
+          idx,
+          activated: this.activatedNexusIds.has(nx.id),
+          pulsePhase: idx * 1.1
+        }));
+
+        this.treasureGems = (lvl.treasureGems || []).map((tg, idx) => ({
+          id: `t-${idx}`,
+          x: tg.x,
+          y: tg.y,
+          tag: tg.tag || 'Tesoro Secreto',
+          collected: false,
+          bobPhase: idx * 0.7
+        }));
+
+        const activeLocalNexuses = this.nexuses.filter((n) => n.activated).length;
+        this.secretDoor = lvl.secretDoor ? {
+          ...lvl.secretDoor,
+          open: activeLocalNexuses >= lvl.secretDoor.requiredNexuses,
+          openProgress: activeLocalNexuses >= lvl.secretDoor.requiredNexuses ? 1 : 0
+        } : null;
+
+        this.powerups = (lvl.powerups || []).map((pw, idx) => ({
+          ...pw,
+          idx,
+          collected: false,
+          bobPhase: idx * 1.3
+        }));
+
+        this.enemies = (lvl.enemies || []).map((e, idx) => ({
+          ...e,
+          idx,
+          vx: (idx % 2 === 0 ? 1 : -1) * (e.speed || 110),
+          maxHp: e.hp || 2,
+          freezeTimer: 0,
+          hitFlash: 0,
+          alive: true,
+          spawnX: e.x,
+          spawnY: e.y
+        }));
+
+        this.boss = lvl.boss ? {
+          ...lvl.boss,
+          vx: -(lvl.boss.baseSpeed || 125),
+          vy: 0,
+          facing: -1,
+          chillTimer: 0,
+          hitFlashTimer: 0,
+          attackTimer: 1.8,
+          minionTimer: 6.0,
+          phase: 1,
+          phase2Timer: 20.0,
+          rockDropTimer: lvl.boss.rockDropTimer || 1.35,
+          crushedByBoulder: false,
+          boulderY: -180,
+          defeated: false
+        } : null;
+
+        this.iceProjectiles = [];
+        this.enemyProjectiles = [];
+        this.fallingRocks = [];
+        this.goal = { ...lvl.goal };
+        this.particles = [];
+        this.buildCastleDecorations();
+
+        this.resetPlayerToSpawn(true);
+        this.sound.setBossMusic(this.currentLevelIndex === 9);
+
+        this.camera.x = this.clampCameraX(this.player.x + this.player.w / 2 - this.viewWidth / 2);
+        this.camera.y = this.clampCameraY(this.player.y + this.player.h / 2 - this.viewHeight / 2);
+
+        const realmEl = document.getElementById('hud-realm-label');
+        if (isPoison) {
+          realmEl.className = 'text-[10px] uppercase tracking-wider text-green-400 font-semibold';
+          realmEl.innerHTML = `Secreto • <span id="hud-level-num">☠S</span>`;
+        } else {
+          realmEl.className = 'text-[10px] uppercase tracking-wider text-orange-400 font-semibold';
+          realmEl.innerHTML = `Castillo • <span id="hud-level-num">${this.currentLevelIndex + 1}/10</span>`;
+        }
+        document.getElementById('hud-level-name').textContent = lvl.name;
+        document.getElementById('boss-hud').classList.toggle('hidden', !this.boss);
+        document.getElementById('boss-phase2-banner').classList.add('hidden');
+
+        this.updateHUD();
+        this.updateLevelPills();
+
+        if (startPlaying) {
+          this.isPausedInMenu = false;
+        }
+      }
+
+      buildCastleDecorations() {
+        this.decorations = [];
+        const isPoison = this.isPoisonTheme();
+        for (const p of this.platforms) {
+          if (p.type === 'solid' && p.w >= 140) {
+            if (p.w >= 260) {
+              this.decorations.push({ kind: 'torch', x: p.x + 36, y: p.y });
+              this.decorations.push({ kind: 'torch', x: p.x + p.w - 36, y: p.y });
+              if (p.w >= 500) {
+                this.decorations.push({ kind: 'brazier', x: p.x + p.w * 0.35, y: p.y });
+                this.decorations.push({ kind: 'banner', x: p.x + p.w * 0.65, y: p.y, color: isPoison ? '#7e22ce' : '#dc2626' });
+              }
+            } else {
+              this.decorations.push({ kind: 'torch', x: p.x + p.w / 2, y: p.y });
+            }
+
+            if (p.y < this.bounds.height - 260 && p.h <= 60) {
+              const step = 105;
+              for (let dx = 42; dx < p.w - 32; dx += step) {
+                const mod = Math.floor((p.x + dx) / step) % 3;
+                if (mod === 0) {
+                  this.decorations.push({
+                    kind: 'chain',
+                    x: p.x + dx,
+                    y: p.y + p.h,
+                    len: 52 + ((dx * 17) % 48)
+                  });
+                } else if (mod === 1) {
+                  this.decorations.push({
+                    kind: 'stalactite',
+                    x: p.x + dx,
+                    y: p.y + p.h,
+                    len: 24 + ((dx * 13) % 20)
+                  });
+                } else {
+                  this.decorations.push({
+                    kind: 'banner',
+                    x: p.x + dx,
+                    y: p.y + p.h,
+                    len: 38 + ((dx * 7) % 18),
+                    color: isPoison ? '#9333ea' : '#ea580c'
+                  });
+                }
+              }
+            }
+          }
+        }
+      }
+
+      resetPlayerToSpawn(fullReset = false) {
+        const lvl = LEVELS[this.currentLevelIndex];
+        const spawnX = fullReset ? lvl.spawn.x : this.player.respawnX;
+        const spawnY = fullReset ? lvl.spawn.y : this.player.respawnY;
+
+        if (fullReset) {
+          this.player.respawnX = lvl.spawn.x;
+          this.player.respawnY = lvl.spawn.y;
+          this.player.powerType = null;
+          this.player.powerTimer = 0;
+        }
+
+        this.setPlayerSize(this.player.powerType === 'giant', false);
+        this.player.x = spawnX;
+        this.player.y = spawnY;
+        this.player.vx = 0;
+        this.player.vy = 0;
+        this.player.facing = 1;
+        this.player.onGround = false;
+        this.player.wallSliding = 0;
+        this.player.coyoteTimer = 0;
+        this.player.jumpBufferTimer = 0;
+        this.player.dashCooldown = 0;
+        this.player.dashTimer = 0;
+        this.player.iceCooldown = 0;
+        this.player.invulnTimer = 0.32;
+        this.player.canAirDash = true;
+        this.player.wingFlapUsed = false;
+        this.player.scaleX = 1;
+        this.player.scaleY = 1;
+        this.player.trail = [];
+        this.enemyProjectiles = [];
+        this.fallingRocks = [];
+      }
+
+      setPlayerSize(isGiant, adjustPosition = true) {
+        const p = this.player;
+        const targetW = isGiant ? 44 : 28;
+        const targetH = isGiant ? 58 : 38;
+        if (adjustPosition) {
+          const bottomBefore = p.y + p.h;
+          const centerXBefore = p.x + p.w / 2;
+          const candidateX = centerXBefore - targetW / 2;
+          const candidateY = bottomBefore - targetH;
+
+          const blocked = this.platforms.some((plat) => {
+            if (plat.type === 'oneway') return false;
+            return this.aabbOverlap(candidateX + 2, candidateY + 2, targetW - 4, targetH - 4, plat.x, plat.y, plat.w, plat.h);
+          });
+
+          if (!blocked) {
+            p.x = candidateX;
+            p.y = candidateY;
+          }
+        }
+        p.w = targetW;
+        p.h = targetH;
+      }
+
+      killPlayer() {
+        if (this.player.invulnTimer > 0 || this.player.dashTimer > 0 || this.levelCompleted) return;
+        this.deaths += 1;
+        this.sound.playDeath();
+        this.screenShake = 11;
+        this.hitstopTimer = 0.045;
+        const isPoison = this.isPoisonTheme();
+
+        for (let i = 0; i < 28; i++) {
+          const angle = (Math.PI * 2 * i) / 28 + (Math.random() - 0.5) * 0.3;
+          const speed = 95 + Math.random() * 250;
+          this.particles.push(new Particle(
+            this.player.x + this.player.w / 2,
+            this.player.y + this.player.h / 2,
+            Math.cos(angle) * speed,
+            Math.sin(angle) * speed - 85,
+            3 + Math.random() * 3.5,
+            isPoison ? (i % 2 === 0 ? '#4ade80' : '#c084fc') : (i % 2 === 0 ? '#fb7185' : '#ff9100'),
+            0.45 + Math.random() * 0.25
+          ));
+        }
+
+        this.resetPlayerToSpawn(false);
+        this.showToast('¡Derribado! Vuelta al último pebetero');
+      }
+
+      triggerDash() {
+        const p = this.player;
+        if (p.dashCooldown > 0 || p.dashTimer > 0) return;
+        if (!p.onGround && !p.canAirDash) return;
+
+        let dirX = 0;
+        let dirY = 0;
+        if (this.input.left) dirX -= 1;
+        if (this.input.right) dirX += 1;
+        if (this.input.up) dirY -= 1;
+        if (this.input.down) dirY += 1;
+
+        if (dirX === 0 && dirY === 0) {
+          dirX = p.facing;
+        }
+
+        const len = Math.hypot(dirX, dirY) || 1;
+        dirX /= len;
+        dirY /= len;
+
+        const dashSpeed = 780;
+        p.vx = dirX * dashSpeed;
+        p.vy = dirY * dashSpeed * 0.88;
+        p.dashTimer = 0.17;
+        p.dashCooldown = 0.42;
+        p.invulnTimer = Math.max(p.invulnTimer, 0.25);
+        p.scaleX = 1.28;
+        p.scaleY = 0.78;
+        if (!p.onGround) p.canAirDash = false;
+
+        this.screenShake = Math.max(this.screenShake, 5);
+        this.sound.playDash();
+
+        for (let i = 0; i < 14; i++) {
+          this.particles.push(new Particle(
+            p.x + p.w / 2,
+            p.y + p.h / 2,
+            -dirX * (80 + Math.random() * 140) + (Math.random() - 0.5) * 90,
+            -dirY * (80 + Math.random() * 140) + (Math.random() - 0.5) * 90,
+            2.5 + Math.random() * 2.5,
+            i % 2 === 0 ? '#ff9100' : '#ffd000',
+            0.3 + Math.random() * 0.15
+          ));
+        }
+      }
+
+      shootIce() {
+        const p = this.player;
+        if (p.iceCooldown > 0) return;
+
+        p.iceCooldown = 0.28;
+        this.sound.playIceShoot();
+
+        let dirX = p.facing;
+        let dirY = 0;
+        if (this.input.up) dirY = -0.28;
+        else if (this.input.down && !p.onGround) dirY = 0.28;
+
+        const len = Math.hypot(dirX, dirY) || 1;
+        dirX /= len;
+        dirY /= len;
+
+        const speed = 760;
+        const startX = p.x + p.w / 2 + dirX * 16;
+        const startY = p.y + p.h * 0.48 + dirY * 12;
+
+        this.iceProjectiles.push({
+          x: startX,
+          y: startY,
+          vx: dirX * speed,
+          vy: dirY * speed,
+          r: 8,
+          life: 1.15
+        });
+
+        for (let i = 0; i < 6; i++) {
+          this.particles.push(new Particle(
+            startX,
+            startY,
+            dirX * (90 + Math.random() * 120) + (Math.random() - 0.5) * 60,
+            dirY * (90 + Math.random() * 120) + (Math.random() - 0.5) * 60,
+            2.4,
+            i % 2 === 0 ? '#38bdf8' : '#e0f2fe',
+            0.22,
+            0
+          ));
+        }
+      }
+
+      update(dt) {
+        this.worldClock += dt;
+
+        if (this.hitstopTimer > 0) {
+          this.hitstopTimer -= dt;
+          this.updateParticles(dt * 0.4);
+          return;
+        }
+
+        if (!this.isPausedInMenu && !this.levelCompleted) {
+          this.levelTime += dt;
+          this.physicsAccumulator += dt;
+
+          while (this.physicsAccumulator >= this.FIXED_DT) {
+            this.stepWorldAndPlayer(this.FIXED_DT);
+            this.physicsAccumulator -= this.FIXED_DT;
+          }
+
+          this.updateCombatEntities(dt);
+        } else {
+          this.updateDynamicObstacles(dt);
+        }
+
+        this.player.scaleX += (1 - this.player.scaleX) * Math.min(1, dt * 16);
+        this.player.scaleY += (1 - this.player.scaleY) * Math.min(1, dt * 16);
+
+        this.updateParticles(dt);
+        this.updateCamera(dt);
+        this.updateHUD();
+      }
+
+      updateDynamicObstacles(dt) {
+        for (const plat of this.platforms) {
+          plat.prevX = plat.x;
+          plat.prevY = plat.y;
+
+          if (plat.type === 'moving') {
+            const offset = Math.sin(this.worldClock * plat.moveSpeed + plat.phase) * plat.moveRange;
+            if (plat.moveAxis === 'x') {
+              plat.x = plat.baseX + offset;
+            } else {
+              plat.y = plat.baseY + offset;
+            }
+          }
+        }
+
+        for (const h of this.hazards) {
+          if (h.kind === 'fireball' || h.kind === 'saw') {
+            const offset = Math.sin(this.worldClock * (h.moveSpeed || 2.0) + (h.phase || 0)) * (h.moveRange || 75);
+            if (h.moveAxis === 'y') {
+              h.y = h.baseY + offset;
+            } else {
+              h.x = h.baseX + offset;
+            }
+            if (h.kind === 'saw') {
+              h.angle = (h.angle || 0) + dt * 11;
+            }
+          } else if (h.kind === 'laser' || h.kind === 'acidGeyser') {
+            const period = h.period || 2.8;
+            const cycle = ((this.worldClock + (h.phase || 0)) % period) / period;
+            h.active = cycle < (h.kind === 'acidGeyser' ? 0.42 : 0.48);
+          }
+        }
+
+        for (const s of this.springs) {
+          if (s.compressTimer > 0) {
+            s.compressTimer = Math.max(0, s.compressTimer - dt);
+          }
+        }
+      }
+
+      updateCombatEntities(dt) {
+        const p = this.player;
+        if (p.iceCooldown > 0) {
+          p.iceCooldown = Math.max(0, p.iceCooldown - dt);
+        }
+
+        if (p.powerType && p.powerTimer > 0) {
+          p.powerTimer = Math.max(0, p.powerTimer - dt);
+          if (p.powerTimer <= 0) {
+            const expiredLabel = p.powerType === 'wings' ? 'Alas Ígneas' : 'Coloso Ígneo';
+            p.powerType = null;
+            this.setPlayerSize(false, true);
+            this.showToast(`${expiredLabel} agotado`);
+          }
+        }
+
+        for (let i = this.iceProjectiles.length - 1; i >= 0; i--) {
+          const proj = this.iceProjectiles[i];
+          const steps = 3;
+          const stepDt = dt / steps;
+          let removeProj = proj.life <= 0;
+
+          for (let s = 0; s < steps && !removeProj; s++) {
+            proj.x += proj.vx * stepDt;
+            proj.y += proj.vy * stepDt;
+            proj.life -= stepDt;
+
+            if (proj.life <= 0 || proj.x < 0 || proj.x > this.bounds.width || proj.y < 0 || proj.y > this.bounds.height) {
+              removeProj = true;
+              break;
+            }
+
+            for (const plat of this.platforms) {
+              if (plat.type === 'oneway') continue;
+              if (this.aabbOverlap(proj.x - proj.r, proj.y - proj.r, proj.r * 2, proj.r * 2, plat.x, plat.y, plat.w, plat.h)) {
+                removeProj = true;
+                this.spawnIceBurst(proj.x, proj.y, 8);
+                break;
+              }
+            }
+
+            if (!removeProj && this.secretDoor && !this.secretDoor.open) {
+              const sd = this.secretDoor;
+              if (this.aabbOverlap(proj.x - proj.r, proj.y - proj.r, proj.r * 2, proj.r * 2, sd.x, sd.y, sd.w, sd.h)) {
+                removeProj = true;
+                this.spawnIceBurst(proj.x, proj.y, 8);
+              }
+            }
+          }
+
+          if (!removeProj && Math.random() < 0.65) {
+            this.particles.push(new Particle(
+              proj.x,
+              proj.y,
+              (Math.random() - 0.5) * 35,
+              (Math.random() - 0.5) * 35,
+              2.2,
+              '#7dd3fc',
+              0.16,
+              0
+            ));
+          }
+
+          if (!removeProj) {
+            for (const en of this.enemies) {
+              if (!en.alive) continue;
+              if (this.aabbOverlap(proj.x - proj.r, proj.y - proj.r, proj.r * 2, proj.r * 2, en.x, en.y, en.w, en.h)) {
+                removeProj = true;
+                en.hp -= 1;
+                en.freezeTimer = 1.65;
+                en.hitFlash = 0.16;
+
+                if (en.hp <= 0) {
+                  en.alive = false;
+                  this.sound.playIceHit(true);
+                  this.screenShake = Math.max(this.screenShake, 5);
+                  this.spawnIceBurst(en.x + en.w / 2, en.y + en.h / 2, 22);
+                  this.showToast('¡Enemigo congelado y destruido!');
+                } else {
+                  this.sound.playIceHit(false);
+                  this.spawnIceBurst(proj.x, proj.y, 12);
+                }
+                break;
+              }
+            }
+          }
+
+          if (!removeProj && this.boss && !this.boss.defeated && this.boss.phase === 1) {
+            const b = this.boss;
+            if (this.aabbOverlap(proj.x - proj.r, proj.y - proj.r, proj.r * 2, proj.r * 2, b.x, b.y, b.w, b.h)) {
+              removeProj = true;
+              b.hp = Math.max(0, b.hp - 1);
+              b.chillTimer = 2.4;
+              b.hitFlashTimer = 0.14;
+              this.sound.playIceHit(b.hp === 0);
+              this.spawnIceBurst(proj.x, proj.y, 14);
+
+              if (b.hp <= 0 && b.phase === 1) {
+                b.phase = 2;
+                b.phase2Timer = 20.0;
+                b.rockDropTimer = 0.9;
+                b.attackTimer = 1.4;
+                this.screenShake = 14;
+                this.hitstopTimer = 0.06;
+                document.getElementById('boss-phase2-banner').classList.remove('hidden');
+                this.showToast('¡FASE 2! El Señor de la Lava retrocede y el techo cae — ¡Aguanta 20s!');
+              }
+            }
+          }
+
+          if (removeProj) {
+            this.iceProjectiles.splice(i, 1);
+          }
+        }
+
+        const isGiant = p.powerType === 'giant';
+        for (const en of this.enemies) {
+          if (!en.alive) continue;
+          if (en.hitFlash > 0) en.hitFlash = Math.max(0, en.hitFlash - dt);
+
+          const speedMult = en.freezeTimer > 0 ? 0.25 : 1.0;
+          if (en.freezeTimer > 0) {
+            en.freezeTimer = Math.max(0, en.freezeTimer - dt);
+          }
+
+          const nextX = en.x + en.vx * speedMult * dt;
+          const hitsSolid = this.platforms.some((plat) => {
+            if (plat.type === 'oneway') return false;
+            return this.aabbOverlap(nextX, en.y + 2, en.w, en.h - 4, plat.x, plat.y, plat.w, plat.h);
+          });
+
+          if (hitsSolid || nextX <= en.minX) {
+            en.x = Math.max(en.minX, en.x);
+            en.vx = Math.abs(en.speed || 110);
+          } else if (nextX + en.w >= en.maxX) {
+            en.x = Math.min(en.maxX - en.w, en.x);
+            en.vx = -Math.abs(en.speed || 110);
+          } else {
+            en.x = nextX;
+          }
+
+          if (this.aabbOverlap(p.x + 3, p.y + 3, p.w - 6, p.h - 5, en.x + 3, en.y + 4, en.w - 6, en.h - 6)) {
+            if (isGiant) {
+              en.alive = false;
+              this.sound.playIceHit(true);
+              this.screenShake = Math.max(this.screenShake, 7);
+              this.spawnIceBurst(en.x + en.w / 2, en.y + en.h / 2, 20);
+              this.showToast('¡Aplastado por el Coloso!');
+            } else {
+              this.killPlayer();
+              return;
+            }
+          }
+        }
+
+        // Actualizar Jefe Final (Nivel 10 — Fase 1 y Fase 2 con derrumbe de 20s)
+        if (this.boss && !this.boss.defeated) {
+          const b = this.boss;
+          if (b.hitFlashTimer > 0) b.hitFlashTimer = Math.max(0, b.hitFlashTimer - dt);
+          if (b.chillTimer > 0) b.chillTimer = Math.max(0, b.chillTimer - dt);
+
+          if (b.phase === 1) {
+            const chillMult = b.chillTimer > 0 ? 0.42 : 1.0;
+            const nextBX = b.x + b.vx * chillMult * dt;
+            if (nextBX <= b.minX) {
+              b.x = b.minX;
+              b.vx = Math.abs(b.baseSpeed);
+              b.facing = 1;
+            } else if (nextBX + b.w >= b.maxX) {
+              b.x = b.maxX - b.w;
+              b.vx = -Math.abs(b.baseSpeed);
+              b.facing = -1;
+            } else {
+              b.x = nextBX;
+            }
+
+            b.attackTimer -= dt * chillMult;
+            if (b.attackTimer <= 0) {
+              b.attackTimer = 2.05;
+              const aimX = (p.x + p.w / 2) - (b.x + b.w / 2);
+              const aimY = (p.y + p.h / 2) - (b.y + b.h * 0.45);
+              const dist = Math.hypot(aimX, aimY) || 1;
+              const orbSpeed = 275;
+
+              this.enemyProjectiles.push({
+                x: b.x + b.w / 2,
+                y: b.y + b.h * 0.45,
+                vx: (aimX / dist) * orbSpeed,
+                vy: (aimY / dist) * orbSpeed,
+                r: 10,
+                life: 3.4
+              });
+            }
+
+            b.minionTimer -= dt * chillMult;
+            if (b.minionTimer <= 0) {
+              b.minionTimer = 7.5;
+              const aliveCount = this.enemies.filter((e) => e.alive).length;
+              if (aliveCount < 3) {
+                const spawnSide = b.x < 880 ? 1 : -1;
+                const mx = spawnSide === 1 ? 620 : 1120;
+                this.enemies.push({
+                  id: `boss-m-${Date.now()}-${Math.random()}`,
+                  x: mx,
+                  y: 749,
+                  w: 30,
+                  h: 36,
+                  minX: 250,
+                  maxX: 1480,
+                  speed: 135,
+                  vx: spawnSide * 135,
+                  hp: 1,
+                  maxHp: 1,
+                  freezeTimer: 0,
+                  hitFlash: 0,
+                  alive: true
+                });
+                this.spawnIceBurst(mx + 15, 765, 8);
+              }
+            }
+
+            if (this.aabbOverlap(p.x + 4, p.y + 4, p.w - 8, p.h - 6, b.x + 10, b.y + 10, b.w - 20, b.h - 14)) {
+              if (isGiant) {
+                b.hp = Math.max(0, b.hp - 2);
+                b.hitFlashTimer = 0.16;
+                p.vx = -Math.sign(p.vx || 1) * 420;
+                p.vy = -460;
+                this.screenShake = 9;
+                if (b.hp <= 0) {
+                  b.phase = 2;
+                  b.phase2Timer = 20.0;
+                  b.rockDropTimer = 0.9;
+                  document.getElementById('boss-phase2-banner').classList.remove('hidden');
+                  this.showToast('¡FASE 2! ¡Aguanta 20s mientras cae el techo!');
+                }
+              } else {
+                this.killPlayer();
+                return;
+              }
+            }
+          } else {
+            // FASE 2: El jefe va al fondo de la pantalla y el techo se derrumba durante 20s
+            const targetBackX = 822;
+            const targetBackY = 175;
+            b.x += (targetBackX - b.x) * Math.min(1, dt * 4.5);
+            b.y += (targetBackY - b.y) * Math.min(1, dt * 4.5);
+
+            b.phase2Timer = Math.max(0, b.phase2Timer - dt);
+            this.screenShake = Math.max(this.screenShake, 2.8);
+
+            b.attackTimer -= dt;
+            if (b.attackTimer <= 0) {
+              b.attackTimer = 1.65;
+              const cols = [320, 620, 880, 1140, 1420];
+              for (const cx of cols) {
+                const dx = (p.x + p.w / 2) - cx;
+                const dy = (p.y + p.h / 2) - (b.y + b.h * 0.75);
+                const len = Math.hypot(dx, dy) || 1;
+                if (Math.abs(cx - (p.x + p.w / 2)) < 260) {
+                  this.enemyProjectiles.push({
+                    x: cx,
+                    y: b.y + b.h * 0.75,
+                    vx: (dx / len) * 255,
+                    vy: (dy / len) * 255,
+                    r: 9,
+                    life: 3.2
+                  });
+                }
+              }
+            }
+
+            b.rockDropTimer -= dt;
+            if (b.rockDropTimer <= 0) {
+              b.rockDropTimer = 1.05;
+              const safeSpanX = 240 + Math.random() * 1240;
+              const rw = 44 + Math.random() * 24;
+              this.fallingRocks.push({
+                x: safeSpanX,
+                y: 80 + (20 - b.phase2Timer) * 6,
+                w: rw,
+                h: 36,
+                vy: 290 + Math.random() * 110,
+                life: 4.0
+              });
+            }
+
+            if (b.phase2Timer <= 0 && !b.crushedByBoulder) {
+              b.crushedByBoulder = true;
+              b.boulderY = -220;
+              this.sound.playSpring();
+              this.showToast('¡UNA ROCA GIGANTE CAE SOBRE EL SEÑOR DE LA LAVA!');
+            }
+
+            if (b.crushedByBoulder) {
+              b.boulderY += 980 * dt;
+              const boulderBottom = b.boulderY + 120;
+              if (boulderBottom >= b.y) {
+                b.defeated = true;
+                b.hp = 0;
+                this.screenShake = 18;
+                this.hitstopTimer = 0.08;
+                this.sound.playIceHit(true);
+                this.spawnIceBurst(b.x + b.w / 2, b.y + 30, 48);
+                for (let i = 0; i < 36; i++) {
+                  const ang = (Math.PI * 2 * i) / 36;
+                  this.particles.push(new Particle(
+                    b.x + b.w / 2,
+                    b.y + b.h / 2,
+                    Math.cos(ang) * 240,
+                    Math.sin(ang) * 240 - 80,
+                    3.5,
+                    i % 2 === 0 ? '#fbbf24' : '#ff5722',
+                    0.55
+                  ));
+                }
+                this.showToast('¡Derrotado por el derrumbe! Cruza el portal final');
+              }
+            }
+          }
+        }
+
+        for (let i = this.fallingRocks.length - 1; i >= 0; i--) {
+          const rk = this.fallingRocks[i];
+          rk.y += rk.vy * dt;
+          rk.life -= dt;
+
+          let hitSolid = rk.life <= 0 || rk.y > this.bounds.height;
+          if (!hitSolid) {
+            for (const plat of this.platforms) {
+              if (plat.type === 'oneway') continue;
+              if (this.aabbOverlap(rk.x, rk.y, rk.w, rk.h, plat.x, plat.y, plat.w, plat.h)) {
+                hitSolid = true;
+                this.spawnJumpDust(rk.x + rk.w / 2, plat.y, '#fb923c');
+                break;
+              }
+            }
+          }
+
+          if (!hitSolid && this.aabbOverlap(p.x + 4, p.y + 4, p.w - 8, p.h - 6, rk.x + 4, rk.y + 4, rk.w - 8, rk.h - 6)) {
+            if (!isGiant) {
+              this.fallingRocks.splice(i, 1);
+              this.killPlayer();
+              return;
+            } else {
+              hitSolid = true;
+              this.spawnJumpDust(rk.x + rk.w / 2, rk.y + rk.h, '#c084fc');
+            }
+          }
+
+          if (hitSolid) {
+            this.fallingRocks.splice(i, 1);
+          }
+        }
+
+        for (let i = this.enemyProjectiles.length - 1; i >= 0; i--) {
+          const ep = this.enemyProjectiles[i];
+          ep.x += ep.vx * dt;
+          ep.y += ep.vy * dt;
+          ep.life -= dt;
+
+          let removeEp = ep.life <= 0 || ep.y > this.bounds.height || ep.x < 0 || ep.x > this.bounds.width;
+          if (!removeEp) {
+            for (const plat of this.platforms) {
+              if (plat.type === 'oneway') continue;
+              if (this.aabbOverlap(ep.x - ep.r, ep.y - ep.r, ep.r * 2, ep.r * 2, plat.x, plat.y, plat.w, plat.h)) {
+                removeEp = true;
+                this.spawnJumpDust(ep.x, ep.y, '#ff9100');
+                break;
+              }
+            }
+          }
+
+          if (removeEp) {
+            this.enemyProjectiles.splice(i, 1);
+            continue;
+          }
+
+          let dissipated = false;
+          for (let j = this.iceProjectiles.length - 1; j >= 0; j--) {
+            const ip = this.iceProjectiles[j];
+            if (Math.hypot(ip.x - ep.x, ip.y - ep.y) < ip.r + ep.r + 4) {
+              this.iceProjectiles.splice(j, 1);
+              this.spawnIceBurst(ep.x, ep.y, 10);
+              this.sound.playIceHit(false);
+              dissipated = true;
+              break;
+            }
+          }
+          if (dissipated) {
+            this.enemyProjectiles.splice(i, 1);
+            continue;
+          }
+
+          if (this.aabbOverlap(p.x + 5, p.y + 5, p.w - 10, p.h - 8, ep.x - ep.r + 2, ep.y - ep.r + 2, ep.r * 2 - 4, ep.r * 2 - 4)) {
+            this.enemyProjectiles.splice(i, 1);
+            if (!isGiant) {
+              this.killPlayer();
+              return;
+            }
+          }
+        }
+      }
+
+      spawnIceBurst(x, y, count = 14) {
+        for (let i = 0; i < count; i++) {
+          const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+          const spd = 75 + Math.random() * 195;
+          this.particles.push(new Particle(
+            x,
+            y,
+            Math.cos(ang) * spd,
+            Math.sin(ang) * spd - 45,
+            2.5 + Math.random() * 2.8,
+            i % 2 === 0 ? '#38bdf8' : '#bae6fd',
+            0.35 + Math.random() * 0.2
+          ));
+        }
+      }
+
+      stepWorldAndPlayer(dt) {
+        const p = this.player;
+        const prevBottom = p.y + p.h;
+        const wasOnGround = p.onGround;
+        const hasWings = p.powerType === 'wings';
+        const isGiant = p.powerType === 'giant';
+
+        if (this.secretDoor) {
+          const targetOpen = this.secretDoor.open ? 1 : 0;
+          this.secretDoor.openProgress += (targetOpen - this.secretDoor.openProgress) * Math.min(1, dt * 8);
+        }
+
+        // 1. Actualizar plataformas móviles exactamente una vez por paso fijo
+        for (const plat of this.platforms) {
+          plat.prevX = plat.x;
+          plat.prevY = plat.y;
+
+          if (plat.type === 'moving') {
+            const offset = Math.sin(this.worldClock * plat.moveSpeed + plat.phase) * plat.moveRange;
+            if (plat.moveAxis === 'x') {
+              plat.x = plat.baseX + offset;
+            } else {
+              plat.y = plat.baseY + offset;
+            }
+          }
+        }
+
+        // Construir lista de obstáculos sólidos activos (plataformas + puerta secreta si está cerrada)
+        const solidObstacles = [...this.platforms];
+        if (this.secretDoor && !this.secretDoor.open) {
+          solidObstacles.push({
+            x: this.secretDoor.x,
+            y: this.secretDoor.y,
+            w: this.secretDoor.w,
+            h: this.secretDoor.h,
+            type: 'solid',
+            prevX: this.secretDoor.x,
+            prevY: this.secretDoor.y
+          });
+        }
+
+        // 2. Arrastre y empuje sólido de plataformas móviles (sin atravesar ni encajar)
+        for (const plat of this.platforms) {
+          if (plat.type !== 'moving') continue;
+          const dx = plat.x - plat.prevX;
+          const dy = plat.y - plat.prevY;
+
+          const playerHorizOver = p.x + p.w > plat.prevX + 2 && p.x < plat.prevX + plat.w - 2;
+          const standingOnThis =
+            playerHorizOver &&
+            p.vy >= -10 &&
+            Math.abs((p.y + p.h) - plat.prevY) <= 5.5;
+
+          if (standingOnThis) {
+            p.x += dx;
+            p.y += dy;
+            // Verificar que el arrastre no empuje al jugador dentro de otro muro sólido
+            for (const other of solidObstacles) {
+              if (other === plat || other.type === 'oneway') continue;
+              if (this.aabbOverlap(p.x, p.y, p.w, p.h, other.x, other.y, other.w, other.h)) {
+                if (dx > 0) p.x = other.x - p.w;
+                else if (dx < 0) p.x = other.x + other.w;
+                if (dy > 0) p.y = other.y - p.h;
+                else if (dy < 0) p.y = other.y + other.h;
+              }
+            }
+          } else if (this.aabbOverlap(p.x, p.y, p.w, p.h, plat.x, plat.y, plat.w, plat.h)) {
+            if (plat.moveAxis === 'y') {
+              if (dy > 0) {
+                p.y = plat.y + plat.h;
+                p.vy = Math.max(0, p.vy);
+              } else if (dy < 0) {
+                p.y = plat.y - p.h;
+                p.vy = Math.min(0, p.vy);
+                p.onGround = true;
+                p.coyoteTimer = 0.16;
+                p.canAirDash = true;
+              }
+            } else {
+              if (dx > 0) {
+                p.x = plat.x + plat.w;
+              } else if (dx < 0) {
+                p.x = plat.x - p.w;
+              }
+            }
+          }
+        }
+
+        for (const h of this.hazards) {
+          if (h.kind === 'fireball' || h.kind === 'saw') {
+            const offset = Math.sin(this.worldClock * (h.moveSpeed || 2.0) + (h.phase || 0)) * (h.moveRange || 75);
+            if (h.moveAxis === 'y') {
+              h.y = h.baseY + offset;
+            } else {
+              h.x = h.baseX + offset;
+            }
+            if (h.kind === 'saw') {
+              h.angle = (h.angle || 0) + dt * 11;
+            }
+          } else if (h.kind === 'laser' || h.kind === 'acidGeyser') {
+            const period = h.period || 2.8;
+            const cycle = ((this.worldClock + (h.phase || 0)) % period) / period;
+            h.active = cycle < (h.kind === 'acidGeyser' ? 0.42 : 0.48);
+          }
+        }
+
+        for (const s of this.springs) {
+          if (s.compressTimer > 0) {
+            s.compressTimer = Math.max(0, s.compressTimer - dt);
+          }
+        }
+
+        if (p.coyoteTimer > 0) p.coyoteTimer -= dt;
+        if (p.jumpBufferTimer > 0) p.jumpBufferTimer -= dt;
+        if (p.dashCooldown > 0) p.dashCooldown = Math.max(0, p.dashCooldown - dt);
+        if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+
+        const moveDir = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
+        if (moveDir !== 0 && p.dashTimer <= 0) {
+          p.facing = moveDir;
+        }
+
+        const maxRunSpeed = isGiant ? 385 : 355;
+        const accelGround = 2800;
+        const accelAir = hasWings ? 2350 : 2000;
+        const frictionGround = 2400;
+        const frictionAir = hasWings ? 480 : 650;
+
+        if (p.dashTimer > 0) {
+          p.dashTimer -= dt;
+          if (Math.random() < 0.55) {
+            p.trail.push({
+              x: p.x,
+              y: p.y,
+              w: p.w,
+              h: p.h,
+              alpha: 0.65
+            });
+          }
+        } else {
+          if (moveDir !== 0) {
+            const accel = p.onGround ? accelGround : accelAir;
+            p.vx += moveDir * accel * dt;
+            if (Math.abs(p.vx) > maxRunSpeed) {
+              const sign = Math.sign(p.vx);
+              p.vx = sign * Math.max(maxRunSpeed, Math.abs(p.vx) - 920 * dt);
+            }
+          } else {
+            const fric = p.onGround ? frictionGround : frictionAir;
+            if (Math.abs(p.vx) <= fric * dt) {
+              p.vx = 0;
+            } else {
+              p.vx -= Math.sign(p.vx) * fric * dt;
+            }
+          }
+
+          let gravity = p.vy < 0 ? 1550 : 1920;
+          if (hasWings && !p.onGround && p.vy > 0 && this.input.jumpHeld) {
+            gravity = 560;
+            if (p.vy > 130) p.vy = 130;
+          }
+          p.vy += gravity * dt;
+
+          if (!p.onGround && p.wallSliding !== 0 && p.vy > 0) {
+            const maxSlideSpeed = 95;
+            if (p.vy > maxSlideSpeed) {
+              p.vy = maxSlideSpeed;
+            }
+            if (Math.random() < 0.25) {
+              this.particles.push(new Particle(
+                p.wallSliding === 1 ? p.x + p.w : p.x,
+                p.y + p.h * 0.6,
+                -p.wallSliding * (25 + Math.random() * 40),
+                -20 - Math.random() * 30,
+                2.2,
+                '#ff9100',
+                0.22
+              ));
+            }
+          }
+
+          if (p.vy > 900) p.vy = 900;
+        }
+
+        if (p.jumpBufferTimer > 0) {
+          if (p.coyoteTimer > 0) {
+            p.vy = isGiant ? -655 : -620;
+            p.onGround = false;
+            p.coyoteTimer = 0;
+            p.jumpBufferTimer = 0;
+            p.dashTimer = 0;
+            p.scaleX = 0.78;
+            p.scaleY = 1.24;
+            this.sound.playJump(false, hasWings);
+            this.spawnJumpDust(p.x + p.w / 2, p.y + p.h, hasWings ? '#fde047' : '#fbbf24');
+          } else if (p.wallSliding !== 0) {
+            const awayDir = -p.wallSliding;
+            p.vx = awayDir * 410;
+            p.vy = -610;
+            p.facing = awayDir;
+            p.wallSliding = 0;
+            p.jumpBufferTimer = 0;
+            p.dashTimer = 0;
+            p.canAirDash = true;
+            p.scaleX = 0.8;
+            p.scaleY = 1.22;
+            this.sound.playJump(true, hasWings);
+            this.spawnJumpDust(awayDir === 1 ? p.x : p.x + p.w, p.y + p.h / 2, '#34d399');
+          } else if (hasWings && !p.wingFlapUsed) {
+            p.vy = -575;
+            p.wingFlapUsed = true;
+            p.jumpBufferTimer = 0;
+            p.dashTimer = 0;
+            p.scaleX = 0.76;
+            p.scaleY = 1.26;
+            this.sound.playJump(false, true);
+            this.spawnJumpDust(p.x + p.w / 2, p.y + p.h, '#fde047');
+          }
+        }
+
+        // Integración y colisiones separadas en eje X
+        p.x += p.vx * dt;
+        p.wallSliding = 0;
+
+        for (const plat of solidObstacles) {
+          if (plat.type === 'oneway') continue;
+          if (this.aabbOverlap(p.x, p.y, p.w, p.h, plat.x, plat.y, plat.w, plat.h)) {
+            if (p.vx > 0) {
+              p.x = plat.x - p.w;
+              p.vx = 0;
+              if (plat.type === 'wall' || moveDir > 0) p.wallSliding = 1;
+            } else if (p.vx < 0) {
+              p.x = plat.x + plat.w;
+              p.vx = 0;
+              if (plat.type === 'wall' || moveDir < 0) p.wallSliding = -1;
+            }
+          }
+        }
+
+        // Integración y colisiones separadas en eje Y
+        p.y += p.vy * dt;
+        p.onGround = false;
+
+        for (const plat of solidObstacles) {
+          if (plat.type === 'oneway') {
+            if (p.vy >= 0 && prevBottom <= plat.y + 8 && this.aabbOverlap(p.x, p.y, p.w, p.h, plat.x, plat.y, plat.w, plat.h)) {
+              p.y = plat.y - p.h;
+              if (!wasOnGround && p.vy > 180) {
+                p.scaleX = 1.22;
+                p.scaleY = 0.8;
+                this.spawnJumpDust(p.x + p.w / 2, p.y + p.h, '#fbbf24');
+              }
+              p.vy = 0;
+              p.onGround = true;
+              p.coyoteTimer = 0.16;
+              p.canAirDash = true;
+              p.wingFlapUsed = false;
+            }
+            continue;
+          }
+
+          if (this.aabbOverlap(p.x, p.y, p.w, p.h, plat.x, plat.y, plat.w, plat.h)) {
+            if (p.vy > 0) {
+              p.y = plat.y - p.h;
+              if (!wasOnGround && p.vy > 180) {
+                p.scaleX = 1.24;
+                p.scaleY = 0.78;
+                this.spawnJumpDust(p.x + p.w / 2, p.y + p.h, '#fb923c');
+              }
+              p.vy = 0;
+              p.onGround = true;
+              p.coyoteTimer = 0.16;
+              p.canAirDash = true;
+              p.wingFlapUsed = false;
+            } else if (p.vy < 0) {
+              p.y = plat.y + plat.h;
+              p.vy = 0;
+            }
+          }
+        }
+
+        if (!p.onGround && p.wallSliding === 0) {
+          for (const plat of solidObstacles) {
+            if (plat.type !== 'wall') continue;
+            if (p.y + p.h > plat.y + 6 && p.y < plat.y + plat.h - 6) {
+              if (Math.abs((p.x + p.w) - plat.x) <= 2 && moveDir >= 0) {
+                p.wallSliding = 1;
+              } else if (Math.abs(p.x - (plat.x + plat.w)) <= 2 && moveDir <= 0) {
+                p.wallSliding = -1;
+              }
+            }
+          }
+        }
+
+        if (wasOnGround && !p.onGround && p.vy >= 0) {
+          p.coyoteTimer = 0.16;
+        }
+
+        for (const s of this.springs) {
+          if (this.aabbOverlap(p.x, p.y, p.w, p.h, s.x, s.y - 4, s.w, s.h + 4)) {
+            p.y = s.y - p.h;
+            p.vy = s.boostY;
+            p.onGround = false;
+            p.coyoteTimer = 0;
+            p.dashTimer = 0;
+            p.canAirDash = true;
+            p.wingFlapUsed = false;
+            p.scaleX = 0.72;
+            p.scaleY = 1.32;
+            s.compressTimer = 0.25;
+            this.sound.playSpring();
+            this.spawnJumpDust(s.x + s.w / 2, s.y, '#fbbf24');
+          }
+        }
+
+        // Recoger superpoderes (Alas Nivel 4 y Nivel 9 ocultas / Gigante Nivel 8 / Alas Amatista Secreto)
+        for (const pw of this.powerups) {
+          if (!pw.collected && Math.hypot((p.x + p.w / 2) - pw.x, (p.y + p.h / 2) - pw.y) < 38) {
+            pw.collected = true;
+            p.powerType = pw.kind;
+            p.powerTimer = pw.duration || 13.0;
+            p.powerMaxTimer = pw.duration || 13.0;
+            p.wingFlapUsed = false;
+            if (pw.kind === 'giant') {
+              this.setPlayerSize(true, true);
+            }
+            this.sound.playPowerPickup();
+            this.showToast(`¡Superpoder activado: ${pw.label}!`);
+            this.spawnIceBurst(pw.x, pw.y, 24);
+          }
+        }
+
+        // Activar nexos (se acumulan globalmente: 15 desbloquean Castillo de Veneno)
+        for (const nx of this.nexuses) {
+          if (!nx.activated && Math.hypot((p.x + p.w / 2) - nx.x, (p.y + p.h / 2) - nx.y) < 38) {
+            nx.activated = true;
+            this.activatedNexusIds.add(nx.id);
+            const totalGlobal = this.getTotalNexusesCount();
+            const activeLocal = this.nexuses.filter((item) => item.activated).length;
+            this.sound.playCheckpoint();
+            this.spawnIceBurst(nx.x, nx.y, 16);
+
+            if (!this.secretUnlocked && totalGlobal >= SECRET_NEXUS_REQUIRED) {
+              this.secretUnlocked = true;
+              this.sound.playSecretUnlock();
+              this.screenShake = Math.max(this.screenShake, 9);
+              this.showToast(`¡15 NEXOS! Nivel Secreto "Castillo de Veneno" DESBLOQUEADO`);
+              this.updateLevelPills();
+            } else if (this.secretDoor && !this.secretDoor.open && activeLocal >= this.secretDoor.requiredNexuses) {
+              this.secretDoor.open = true;
+              this.sound.playSecretUnlock();
+              this.screenShake = Math.max(this.screenShake, 7);
+              this.showToast('¡Puerta Secreta del Tesoro abierta! Ve a la cámara de oro');
+            } else {
+              this.showToast(`${nx.label} conectado (Global: ${totalGlobal}/${SECRET_NEXUS_REQUIRED} nexos)`);
+            }
+            this.updateLevelPills();
+          }
+        }
+
+        for (const cp of this.checkpoints) {
+          if (!cp.activated && Math.hypot((p.x + p.w / 2) - cp.x, (p.y + p.h / 2) - (cp.y - 16)) < 44) {
+            cp.activated = true;
+            p.respawnX = cp.x - p.w / 2;
+            p.respawnY = cp.y - p.h;
+            this.sound.playCheckpoint();
+            this.showToast('Pebetero encendido — Punto de control');
+            for (let i = 0; i < 16; i++) {
+              this.particles.push(new Particle(
+                cp.x,
+                cp.y - 16,
+                (Math.random() - 0.5) * 160,
+                -60 - Math.random() * 140,
+                2.5 + Math.random() * 2,
+                this.isPoisonTheme() ? '#4ade80' : '#fbbf24',
+                0.45
+              ));
+            }
+          }
+        }
+
+        for (const g of this.gems) {
+          if (!g.collected && Math.hypot((p.x + p.w / 2) - g.x, (p.y + p.h / 2) - g.y) < 36) {
+            g.collected = true;
+            this.collectedGemIdsByLevel[this.currentLevelIndex].add(g.id);
+            this.sound.playGem();
+            this.showToast(`Núcleo recogido${g.tag ? `: ${g.tag}` : ''}`);
+            for (let i = 0; i < 18; i++) {
+              const ang = (Math.PI * 2 * i) / 18;
+              this.particles.push(new Particle(
+                g.x,
+                g.y,
+                Math.cos(ang) * 140,
+                Math.sin(ang) * 140,
+                2.8,
+                this.isPoisonTheme() ? '#a3e635' : '#fde047',
+                0.42
+              ));
+            }
+          }
+        }
+
+        for (const tg of this.treasureGems) {
+          if (!tg.collected && Math.hypot((p.x + p.w / 2) - tg.x, (p.y + p.h / 2) - tg.y) < 36) {
+            tg.collected = true;
+            this.sound.playGem();
+            this.showToast(`¡${tg.tag} recogido!`);
+            for (let i = 0; i < 20; i++) {
+              const ang = (Math.PI * 2 * i) / 20;
+              this.particles.push(new Particle(
+                tg.x,
+                tg.y,
+                Math.cos(ang) * 155,
+                Math.sin(ang) * 155,
+                3.0,
+                '#fde047',
+                0.45
+              ));
+            }
+          }
+        }
+
+        for (const h of this.hazards) {
+          if (!h.active) continue;
+          const pad = (h.kind === 'fireball' || h.kind === 'saw') ? 5 : 7;
+          if (this.aabbOverlap(
+            p.x + 4, p.y + 4, p.w - 8, p.h - 6,
+            h.x + pad, h.y + pad, Math.max(4, h.w - pad * 2), Math.max(4, h.h - pad * 2)
+          )) {
+            if (isGiant && (h.kind === 'spikes' || h.kind === 'ceilingSpikes')) {
+              continue;
+            }
+            this.killPlayer();
+            return;
+          }
+        }
+
+        if (p.y > this.bounds.height + 40) {
+          this.killPlayer();
+          return;
+        }
+
+        if (this.goal && this.aabbOverlap(p.x, p.y, p.w, p.h, this.goal.x, this.goal.y, this.goal.w, this.goal.h)) {
+          if (this.goal.lockedUntilBossDefeated && this.boss && !this.boss.defeated) {
+            if (Math.random() < 0.05) {
+              this.showToast('¡Derrota al Señor de la Lava para abrir el portal!');
+            }
+          } else {
+            this.sound.setBossMusic(false);
+            this.sound.playWin();
+            this.showVictory();
+          }
+        }
+      }
+
+      aabbOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
+        return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+      }
+
+      spawnJumpDust(x, y, color) {
+        for (let i = 0; i < 8; i++) {
+          this.particles.push(new Particle(
+            x + (Math.random() - 0.5) * 14,
+            y,
+            (Math.random() - 0.5) * 130,
+            -25 - Math.random() * 65,
+            2.4 + Math.random() * 1.8,
+            color,
+            0.28 + Math.random() * 0.12
+          ));
+        }
+      }
+
+      updateParticles(dt) {
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+          this.particles[i].update(dt);
+          if (this.particles[i].life <= 0) {
+            this.particles.splice(i, 1);
+          }
+        }
+
+        for (let i = this.player.trail.length - 1; i >= 0; i--) {
+          this.player.trail[i].alpha -= dt * 3.8;
+          if (this.player.trail[i].alpha <= 0) {
+            this.player.trail.splice(i, 1);
+          }
+        }
+
+        if (this.screenShake > 0) {
+          this.screenShake = Math.max(0, this.screenShake - dt * 36);
+        }
+      }
+
+      clampCameraX(x) {
+        return Math.max(0, Math.min(Math.max(0, this.bounds.width - this.viewWidth), x));
+      }
+
+      clampCameraY(y) {
+        return Math.max(0, Math.min(Math.max(0, this.bounds.height - this.viewHeight), y));
+      }
+
+      updateCamera(dt) {
+        const p = this.player;
+        const lookAheadX = p.facing * 55;
+        const targetX = this.clampCameraX(p.x + p.w / 2 + lookAheadX - this.viewWidth / 2);
+        const targetY = this.clampCameraY(p.y + p.h / 2 - this.viewHeight * 0.54);
+
+        const factor = 1 - Math.exp(-this.camera.smoothness * dt);
+        this.camera.x += (targetX - this.camera.x) * factor;
+        this.camera.y += (targetY - this.camera.y) * factor;
+      }
+
+      formatTime(seconds) {
+        const mins = Math.floor(seconds / 60);
+        const secs = Math.floor(seconds % 60);
+        const tenths = Math.floor((seconds * 10) % 10);
+        return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${tenths}`;
+      }
+
+      updateHUD() {
+        document.getElementById('hud-timer').textContent = this.formatTime(this.levelTime);
+
+        const baseCollected = this.gems.filter((g) => g.collected).length;
+        const treasureCollected = this.treasureGems.filter((g) => g.collected).length;
+        document.getElementById('hud-gems').textContent = `${baseCollected + treasureCollected}/${this.gems.length + this.treasureGems.length}`;
+        document.getElementById('hud-total-gems').textContent = `(Σ ${this.getTotalCollectedGems() + treasureCollected})`;
+        document.getElementById('hud-nexuses').textContent = `${this.getTotalNexusesCount()}/${SECRET_NEXUS_REQUIRED}`;
+        document.getElementById('hud-deaths').textContent = String(this.deaths);
+
+        const p = this.player;
+
+        const powerBox = document.getElementById('hud-power-box');
+        if (p.powerType && p.powerTimer > 0) {
+          powerBox.classList.remove('hidden');
+          const isWings = p.powerType === 'wings';
+          document.getElementById('hud-power-label').textContent = isWings ? '🕊 ALAS' : '🗿 GIGANTE';
+          document.getElementById('hud-power-label').className = isWings ? 'text-amber-300' : 'text-purple-300';
+          document.getElementById('hud-power-time').textContent = `${p.powerTimer.toFixed(1)}s`;
+          const pPct = Math.max(0, Math.min(100, (p.powerTimer / (p.powerMaxTimer || 13)) * 100));
+          document.getElementById('hud-power-bar').style.width = `${pPct}%`;
+        } else {
+          powerBox.classList.add('hidden');
+        }
+
+        const iceBar = document.getElementById('hud-ice-bar');
+        const iceLabel = document.getElementById('hud-ice-label');
+        const icePct = p.iceCooldown > 0 ? Math.max(0, (1 - p.iceCooldown / 0.28) * 100) : 100;
+        iceBar.style.width = `${icePct}%`;
+        if (icePct >= 99) {
+          iceBar.classList.add('ready-glow');
+          iceLabel.className = 'text-sky-300 flex items-center gap-1';
+        } else {
+          iceBar.classList.remove('ready-glow');
+          iceLabel.className = 'text-sky-500/75 flex items-center gap-1';
+        }
+
+        const bar = document.getElementById('hud-dash-bar');
+        const label = document.getElementById('hud-dash-label');
+        let pct = 100;
+        if (p.dashCooldown > 0) {
+          pct = Math.max(0, (1 - p.dashCooldown / 0.42) * 100);
+        } else if (!p.onGround && !p.canAirDash) {
+          pct = 35;
+        }
+        bar.style.width = `${pct}%`;
+        if (pct >= 99) {
+          bar.classList.add('ready-glow');
+          label.className = 'text-orange-300';
+        } else {
+          bar.classList.remove('ready-glow');
+          label.className = 'text-stone-400';
+        }
+
+        if (this.boss) {
+          const hpPct = Math.max(0, Math.round((this.boss.hp / this.boss.maxHp) * 100));
+          document.getElementById('boss-hp-bar').style.width = `${hpPct}%`;
+          if (this.boss.phase === 2) {
+            document.getElementById('boss-title-label').innerHTML =
+              '<span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping"></span><span>IGNIS REX • FASE 2 DERRUMBE</span>';
+            document.getElementById('boss-hp-text').textContent = `AGUANTA ${this.boss.phase2Timer.toFixed(1)}s`;
+            document.getElementById('boss-survive-timer').textContent = `${this.boss.phase2Timer.toFixed(1)}s`;
+          } else {
+            document.getElementById('boss-title-label').innerHTML =
+              '<span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span><span>SEÑOR DE LA LAVA • IGNIS REX</span>';
+            document.getElementById('boss-hp-text').textContent = `${hpPct}% (${this.boss.hp}/${this.boss.maxHp})`;
+          }
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // Renderizado del Castillo de Lava / Castillo de Veneno
+      // -----------------------------------------------------------------------
+      draw() {
+        const ctx = this.ctx;
+        const w = this.viewWidth || this.canvas.width;
+        const h = this.viewHeight || this.canvas.height;
+
+        ctx.clearRect(0, 0, w, h);
+
+        this.drawCastleParallax(ctx, w, h);
+        this.drawAmbientEmbers(ctx, w, h);
+
+        ctx.save();
+        const shakeX = this.screenShake > 0 ? (Math.random() - 0.5) * this.screenShake : 0;
+        const shakeY = this.screenShake > 0 ? (Math.random() - 0.5) * this.screenShake : 0;
+        ctx.translate(-Math.floor(this.camera.x + shakeX), -Math.floor(this.camera.y + shakeY));
+
+        this.drawWorldDecorations(ctx);
+        this.drawPlatforms(ctx);
+        this.drawNexusLinksAndSecretDoor(ctx);
+        this.drawSprings(ctx);
+        this.drawCheckpoints(ctx);
+        this.drawPowerups(ctx);
+        this.drawGems(ctx);
+        this.drawHazards(ctx);
+        this.drawEnemies(ctx);
+        this.drawBoss(ctx);
+        this.drawProjectiles(ctx);
+        this.drawCeilingCollapse(ctx);
+        this.drawGoal(ctx);
+        this.drawPlayer(ctx);
+        this.drawParticles(ctx);
+
+        ctx.restore();
+      }
+
+      drawCastleParallax(ctx, w, h) {
+        const isPoison = this.isPoisonTheme();
+        const pillarSpacing = 240;
+        const camFar = this.camera.x * 0.08;
+        const farOffsetX = -(camFar % 320);
+
+        const camMid = this.camera.x * 0.22;
+        const midStart = Math.floor(camMid / pillarSpacing);
+        const offsetX = -(camMid % pillarSpacing);
+
+        ctx.save();
+
+        // 1. Siluetas lejanas de torres y almenas del castillo
+        ctx.fillStyle = isPoison ? 'rgba(26, 8, 44, 0.72)' : 'rgba(24, 9, 8, 0.65)';
+        for (let fx = farOffsetX - 320; fx < w + 320; fx += 320) {
+          ctx.fillRect(fx + 30, h * 0.26, 85, h * 0.74);
+          // Almenas superiores
+          for (let bx = 0; bx < 85; bx += 22) {
+            ctx.fillRect(fx + 30 + bx, h * 0.26 - 16, 14, 16);
+          }
+          // Torre más baja
+          ctx.fillRect(fx + 180, h * 0.38, 66, h * 0.62);
+          ctx.beginPath();
+          ctx.moveTo(fx + 174, h * 0.38);
+          ctx.lineTo(fx + 213, h * 0.29);
+          ctx.lineTo(fx + 252, h * 0.38);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // 2. Pilares principales, arcos, grietas resplandecientes, cadenas, estandartes y antorchas de fondo
+        for (let x = offsetX - pillarSpacing, idx = midStart; x < w + pillarSpacing; x += pillarSpacing, idx++) {
+          ctx.fillStyle = isPoison ? 'rgba(46, 16, 101, 0.52)' : 'rgba(38, 13, 10, 0.62)';
+          ctx.fillRect(x, 0, 44, h);
+          ctx.fillStyle = isPoison ? 'rgba(192, 132, 252, 0.14)' : 'rgba(255, 115, 29, 0.09)';
+          ctx.fillRect(x + 8, 0, 4, h);
+
+          // Grietas volcánicas / tóxicas resplandecientes en el pilar
+          ctx.strokeStyle = isPoison ? 'rgba(74, 222, 128, 0.28)' : 'rgba(255, 120, 20, 0.26)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(x + 28, 140 + (idx % 3) * 70);
+          ctx.lineTo(x + 18, 195 + (idx % 3) * 70);
+          ctx.lineTo(x + 33, 248 + (idx % 3) * 70);
+          ctx.lineTo(x + 20, 310 + (idx % 3) * 70);
+          ctx.stroke();
+
+          // Antorcha de fondo en el pilar con halo cálido/tóxico
+          const tx = x + 22;
+          const ty = 225 + (idx % 2) * 90;
+          const halo = ctx.createRadialGradient(tx, ty, 2, tx, ty, 42);
+          halo.addColorStop(0, isPoison ? 'rgba(74, 222, 128, 0.28)' : 'rgba(255, 145, 0, 0.28)');
+          halo.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(tx, ty, 42, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = isPoison ? '#4ade80' : '#ff9100';
+          ctx.beginPath();
+          ctx.arc(tx, ty, 4.5 + Math.sin(this.worldClock * 10 + idx) * 1.1, 0, Math.PI * 2);
+          ctx.fill();
+
+          const archCenterX = x + pillarSpacing / 2 + 22;
+          ctx.strokeStyle = isPoison ? 'rgba(168, 85, 247, 0.16)' : 'rgba(255, 107, 26, 0.11)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(archCenterX, 145, 92, Math.PI, 0);
+          ctx.stroke();
+
+          // Cadenas colgantes de fondo con balanceo suave
+          const chainSway = Math.sin(this.worldClock * 1.8 + idx * 1.3) * 10;
+          ctx.strokeStyle = isPoison ? 'rgba(192, 132, 252, 0.18)' : 'rgba(168, 162, 158, 0.16)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(archCenterX - 52, 0);
+          ctx.quadraticCurveTo(archCenterX - 52 + chainSway, 110, archCenterX - 52 + chainSway * 1.2, 210);
+          ctx.stroke();
+
+          // Estandartes oscuros con borde dorado/morado
+          const banX = archCenterX + 46;
+          const banWave = Math.sin(this.worldClock * 2.5 + idx) * 5;
+          ctx.fillStyle = isPoison ? 'rgba(88, 28, 135, 0.45)' : 'rgba(127, 29, 29, 0.45)';
+          ctx.strokeStyle = isPoison ? 'rgba(74, 222, 128, 0.42)' : 'rgba(251, 191, 36, 0.4)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(banX - 12, 42);
+          ctx.lineTo(banX + 12, 42);
+          ctx.lineTo(banX + 10 + banWave, 132);
+          ctx.lineTo(banX + banWave, 118);
+          ctx.lineTo(banX - 10 + banWave, 132);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          if (idx % 2 === 0) {
+            const winGrad = ctx.createLinearGradient(0, 175, 0, 340);
+            if (isPoison) {
+              winGrad.addColorStop(0, 'rgba(192, 132, 252, 0.18)');
+              winGrad.addColorStop(1, 'rgba(34, 197, 94, 0.08)');
+            } else {
+              winGrad.addColorStop(0, 'rgba(255, 145, 0, 0.16)');
+              winGrad.addColorStop(1, 'rgba(220, 38, 38, 0.06)');
+            }
+            ctx.fillStyle = winGrad;
+            this.roundRect(ctx, archCenterX - 24, 175, 48, 155, 22);
+            ctx.fill();
+            ctx.strokeStyle = isPoison ? 'rgba(192, 132, 252, 0.22)' : 'rgba(251, 146, 60, 0.16)';
+            ctx.stroke();
+          } else {
+            const fallGrad = ctx.createLinearGradient(0, 220, 0, h);
+            if (isPoison) {
+              fallGrad.addColorStop(0, 'rgba(34, 197, 94, 0.04)');
+              fallGrad.addColorStop(0.5, 'rgba(74, 222, 128, 0.16)');
+              fallGrad.addColorStop(1, 'rgba(132, 204, 22, 0.24)');
+            } else {
+              fallGrad.addColorStop(0, 'rgba(255, 107, 26, 0.03)');
+              fallGrad.addColorStop(0.5, 'rgba(255, 61, 0, 0.12)');
+              fallGrad.addColorStop(1, 'rgba(255, 145, 0, 0.2)');
+            }
+            ctx.fillStyle = fallGrad;
+            ctx.fillRect(archCenterX - 10, 220, 20, h - 220);
+          }
+        }
+
+        const glowGrad = ctx.createLinearGradient(0, h * 0.58, 0, h);
+        glowGrad.addColorStop(0, 'rgba(0,0,0,0)');
+        glowGrad.addColorStop(1, isPoison ? 'rgba(34, 197, 94, 0.18)' : 'rgba(255, 61, 0, 0.16)');
+        ctx.fillStyle = glowGrad;
+        ctx.fillRect(0, h * 0.58, w, h * 0.42);
+        ctx.restore();
+      }
+
+      drawAmbientEmbers(ctx, w, h) {
+        const isPoison = this.isPoisonTheme();
+        ctx.save();
+        for (const e of this.embers) {
+          const py = h - (((e.ry * h) + this.worldClock * e.speedY) % h);
+          const px = ((e.rx * w - this.camera.x * 0.35 + Math.sin(this.worldClock * e.driftFreq + e.phase) * e.driftAmp) % w + w) % w;
+          ctx.fillStyle = isPoison ? 'rgba(74, 222, 128, 0.38)' : 'rgba(255, 160, 50, 0.38)';
+          ctx.beginPath();
+          ctx.arc(px, py, e.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      drawWorldDecorations(ctx) {
+        const isPoison = this.isPoisonTheme();
+        for (const d of this.decorations) {
+          ctx.save();
+          if (d.kind === 'torch') {
+            ctx.fillStyle = '#44403c';
+            ctx.fillRect(d.x - 3, d.y - 26, 6, 26);
+            ctx.fillStyle = isPoison ? '#581c87' : '#78350f';
+            this.roundRect(ctx, d.x - 6, d.y - 30, 12, 7, 2);
+            ctx.fill();
+
+            const sway = Math.sin(this.worldClock * 13 + d.x * 0.05) * 2.5;
+            ctx.fillStyle = isPoison ? '#22c55e' : '#ff6b1a';
+            ctx.shadowColor = isPoison ? '#4ade80' : '#ff9100';
+            ctx.shadowBlur = 16;
+            ctx.beginPath();
+            ctx.moveTo(d.x - 6, d.y - 30);
+            ctx.quadraticCurveTo(d.x + sway, d.y - 50, d.x + 6, d.y - 30);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = isPoison ? '#dcfce7' : '#fef08a';
+            ctx.beginPath();
+            ctx.moveTo(d.x - 3, d.y - 30);
+            ctx.quadraticCurveTo(d.x + sway * 0.6, d.y - 42, d.x + 3, d.y - 30);
+            ctx.closePath();
+            ctx.fill();
+          } else if (d.kind === 'brazier') {
+            ctx.fillStyle = isPoison ? '#2e1065' : '#292524';
+            ctx.strokeStyle = isPoison ? '#4ade80' : '#fb923c';
+            ctx.lineWidth = 1.5;
+            this.roundRect(ctx, d.x - 14, d.y - 12, 28, 12, 4);
+            ctx.fill();
+            ctx.stroke();
+
+            const glow = 0.8 + Math.sin(this.worldClock * 9 + d.x) * 0.2;
+            ctx.fillStyle = isPoison ? `rgba(74, 222, 128, ${0.85 * glow})` : `rgba(255, 120, 20, ${0.85 * glow})`;
+            ctx.shadowColor = isPoison ? '#22c55e' : '#ff6b1a';
+            ctx.shadowBlur = 18;
+            ctx.beginPath();
+            ctx.arc(d.x, d.y - 15, 9 * glow, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (d.kind === 'banner') {
+            const len = d.len || 42;
+            const wave = Math.sin(this.worldClock * 4.5 + d.x * 0.03) * 4;
+            ctx.fillStyle = d.color || (isPoison ? '#7e22ce' : '#dc2626');
+            ctx.beginPath();
+            ctx.moveTo(d.x - 8, d.y);
+            ctx.lineTo(d.x + 8, d.y);
+            ctx.lineTo(d.x + 6 + wave, d.y + len);
+            ctx.lineTo(d.x + wave, d.y + len - 9);
+            ctx.lineTo(d.x - 6 + wave, d.y + len);
+            ctx.closePath();
+            ctx.fill();
+          } else if (d.kind === 'chain') {
+            ctx.strokeStyle = isPoison ? 'rgba(192, 132, 252, 0.35)' : 'rgba(168, 162, 158, 0.32)';
+            ctx.lineWidth = 2;
+            const linkH = 10;
+            for (let yy = d.y; yy < d.y + d.len; yy += linkH) {
+              ctx.strokeRect(d.x - 3, yy, 6, linkH - 2);
+            }
+          } else if (d.kind === 'stalactite') {
+            ctx.fillStyle = isPoison ? '#2e1065' : '#291512';
+            ctx.strokeStyle = isPoison ? 'rgba(74, 222, 128, 0.28)' : 'rgba(251, 146, 60, 0.22)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(d.x - 9, d.y);
+            ctx.lineTo(d.x, d.y + d.len);
+            ctx.lineTo(d.x + 9, d.y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
+      drawPlatforms(ctx) {
+        const isPoison = this.isPoisonTheme();
+        for (const plat of this.platforms) {
+          ctx.save();
+          if (plat.type === 'wall') {
+            ctx.fillStyle = isPoison ? '#3b0764' : '#064e3b';
+            ctx.strokeStyle = isPoison ? '#c084fc' : '#34d399';
+            ctx.lineWidth = 2;
+            this.roundRect(ctx, plat.x, plat.y, plat.w, plat.h, 8);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.strokeStyle = isPoison ? 'rgba(192, 132, 252, 0.35)' : 'rgba(52, 211, 153, 0.3)';
+            ctx.lineWidth = 1.5;
+            for (let y = plat.y + 18; y < plat.y + plat.h - 14; y += 26) {
+              ctx.beginPath();
+              ctx.moveTo(plat.x + 8, y);
+              ctx.lineTo(plat.x + plat.w - 8, y + 10);
+              ctx.stroke();
+            }
+          } else if (plat.type === 'oneway') {
+            ctx.fillStyle = isPoison ? 'rgba(147, 51, 234, 0.28)' : 'rgba(217, 119, 6, 0.24)';
+            ctx.strokeStyle = isPoison ? '#c084fc' : '#fbbf24';
+            ctx.lineWidth = 2;
+            this.roundRect(ctx, plat.x, plat.y, plat.w, plat.h, 6);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = isPoison ? '#86efac' : '#fef08a';
+            ctx.fillRect(plat.x + 4, plat.y + 2, plat.w - 8, 3);
+          } else if (plat.type === 'moving') {
+            ctx.fillStyle = isPoison ? '#2e1065' : '#451a03';
+            ctx.strokeStyle = isPoison ? '#4ade80' : '#fb923c';
+            ctx.lineWidth = 2;
+            ctx.shadowColor = isPoison ? '#22c55e' : '#ff6b1a';
+            ctx.shadowBlur = 12;
+            this.roundRect(ctx, plat.x, plat.y, plat.w, plat.h, 8);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = isPoison ? '#4ade80' : '#ff9100';
+            ctx.fillRect(plat.x + 12, plat.y + plat.h / 2 - 2, plat.w - 24, 4);
+          } else {
+            ctx.fillStyle = isPoison ? '#1e0a33' : '#1c1110';
+            ctx.strokeStyle = isPoison ? 'rgba(168, 85, 247, 0.45)' : 'rgba(251, 146, 60, 0.32)';
+            ctx.lineWidth = 1.5;
+            this.roundRect(ctx, plat.x, plat.y, plat.w, plat.h, 6);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = isPoison ? 'rgba(74, 222, 128, 0.25)' : 'rgba(251, 146, 60, 0.22)';
+            ctx.fillRect(plat.x + 3, plat.y + 1, Math.max(0, plat.w - 6), 3);
+
+            if (plat.w >= 160 && plat.h >= 34) {
+              ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+              ctx.lineWidth = 1;
+              for (let bx = plat.x + 56; bx < plat.x + plat.w - 20; bx += 56) {
+                ctx.beginPath();
+                ctx.moveTo(bx, plat.y + 5);
+                ctx.lineTo(bx, plat.y + Math.min(plat.h - 4, 34));
+                ctx.stroke();
+              }
+            }
+          }
+          ctx.restore();
+        }
+      }
+
+      drawSprings(ctx) {
+        const isPoison = this.isPoisonTheme();
+        for (const s of this.springs) {
+          ctx.save();
+          const pressOffset = s.compressTimer > 0 ? 6 : 0;
+          ctx.fillStyle = isPoison ? '#4ade80' : '#fbbf24';
+          ctx.shadowColor = isPoison ? '#22c55e' : '#ff6b1a';
+          ctx.shadowBlur = 14;
+          this.roundRect(ctx, s.x, s.y + pressOffset, s.w, Math.max(8, s.h - pressOffset), 5);
+          ctx.fill();
+
+          ctx.strokeStyle = '#fffbeb';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(s.x + s.w / 2 - 6, s.y - 5);
+          ctx.lineTo(s.x + s.w / 2, s.y - 11);
+          ctx.lineTo(s.x + s.w / 2 + 6, s.y - 5);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      drawGoldTreasureRoom(ctx) {
+        // Decoración rica en oro para la cámara secreta del Nivel 6 (x: 452..728, y: 268..460)
+        ctx.save();
+
+        // Fondo cálido dorado dentro de la bóveda
+        const vaultGrad = ctx.createRadialGradient(590, 390, 15, 590, 380, 180);
+        vaultGrad.addColorStop(0, 'rgba(251, 191, 36, 0.22)');
+        vaultGrad.addColorStop(1, 'rgba(69, 26, 3, 0.08)');
+        ctx.fillStyle = vaultGrad;
+        ctx.fillRect(452, 268, 276, 192);
+
+        // Columnas doradas en las esquinas
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(454, 268, 12, 192);
+        ctx.fillRect(714, 268, 12, 192);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(457, 268, 3, 192);
+        ctx.fillRect(717, 268, 3, 192);
+
+        // Tapete / alfombra real carmesí con borde dorado
+        ctx.fillStyle = '#991b1b';
+        ctx.fillRect(468, 452, 244, 8);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(468, 450, 244, 2);
+
+        // Pilas de monedas de oro
+        const coinPiles = [
+          { x: 492, y: 456, r: 4 }, { x: 500, y: 456, r: 4 }, { x: 496, y: 450, r: 4 },
+          { x: 660, y: 456, r: 4 }, { x: 668, y: 456, r: 4 }, { x: 676, y: 456, r: 4 }, { x: 664, y: 450, r: 4 }, { x: 672, y: 450, r: 4 },
+          { x: 530, y: 456, r: 3.5 }, { x: 536, y: 456, r: 3.5 }, { x: 533, y: 451, r: 3.5 }
+        ];
+        ctx.fillStyle = '#facc15';
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 1;
+        for (const c of coinPiles) {
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Lingotes de oro apilados
+        const drawIngot = (ix, iy) => {
+          ctx.fillStyle = '#fbbf24';
+          ctx.strokeStyle = '#b45309';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(ix, iy);
+          ctx.lineTo(ix + 18, iy);
+          ctx.lineTo(ix + 15, iy - 7);
+          ctx.lineTo(ix + 3, iy - 7);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fef9c3';
+          ctx.fillRect(ix + 4, iy - 6, 9, 2);
+        };
+        drawIngot(476, 452);
+        drawIngot(686, 452);
+        drawIngot(691, 445);
+
+        // Cofre del tesoro dorado abierto en el centro con resplandor
+        ctx.shadowColor = '#fde047';
+        ctx.shadowBlur = 18;
+        ctx.fillStyle = '#92400e';
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2;
+        this.roundRect(ctx, 566, 428, 48, 26, 4);
+        ctx.fill();
+        ctx.stroke();
+        // Tapa abierta
+        ctx.fillStyle = '#b45309';
+        this.roundRect(ctx, 564, 416, 52, 12, 4);
+        ctx.fill();
+        ctx.stroke();
+        // Interior brillante
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(571, 426, 38, 6);
+        // Cerradura dorada
+        ctx.fillStyle = '#fef9c3';
+        ctx.fillRect(587, 434, 6, 8);
+        ctx.shadowBlur = 0;
+
+        // Candelabros dorados en las paredes
+        for (const cx of [482, 698]) {
+          ctx.fillStyle = '#eab308';
+          ctx.fillRect(cx - 2, 345, 4, 22);
+          ctx.fillRect(cx - 8, 345, 16, 3);
+          const fl = Math.sin(this.worldClock * 11 + cx) * 1.5;
+          ctx.fillStyle = '#fef08a';
+          ctx.shadowColor = '#fbbf24';
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.arc(cx, 338 + fl, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+
+        ctx.restore();
+      }
+
+      drawNexusLinksAndSecretDoor(ctx) {
+        // Dibujar nexos globales del nivel (aunque no haya puerta secreta en este nivel)
+        const sd = this.secretDoor;
+        const doorCenterX = sd ? sd.x + sd.w / 2 : 0;
+        const doorCenterY = sd ? sd.y + sd.h / 2 : 0;
+
+        if (sd) {
+          this.drawGoldTreasureRoom(ctx);
+        }
+
+        for (const nx of this.nexuses) {
+          if (sd) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(nx.x, nx.y);
+            const midX = (nx.x + doorCenterX) / 2;
+            const midY = Math.min(nx.y, doorCenterY) - 45;
+            ctx.quadraticCurveTo(midX, midY, doorCenterX, doorCenterY);
+            ctx.strokeStyle = nx.activated ? 'rgba(56, 189, 248, 0.65)' : 'rgba(251, 191, 36, 0.22)';
+            ctx.lineWidth = nx.activated ? 2.5 : 1.5;
+            ctx.setLineDash(nx.activated ? [] : [6, 6]);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          ctx.save();
+          ctx.translate(nx.x, nx.y);
+          const pulse = 1 + Math.sin(this.worldClock * 4 + nx.pulsePhase) * 0.14;
+          ctx.scale(pulse, pulse);
+          ctx.shadowColor = nx.activated ? '#38bdf8' : '#e879f9';
+          ctx.shadowBlur = 16;
+          ctx.fillStyle = nx.activated ? '#0284c7' : '#4a044e';
+          ctx.strokeStyle = nx.activated ? '#7dd3fc' : '#f0abfc';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 12, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = nx.activated ? '#f0f9ff' : '#fae8ff';
+          ctx.beginPath();
+          ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        if (sd) {
+          ctx.save();
+          const slideY = sd.openProgress * (sd.h + 10);
+          if (!sd.open) {
+            ctx.fillStyle = '#3b0764';
+            ctx.strokeStyle = '#e879f9';
+            ctx.lineWidth = 2.5;
+            ctx.shadowColor = '#d946ef';
+            ctx.shadowBlur = 18;
+            this.roundRect(ctx, sd.x, sd.y + slideY, sd.w, sd.h, 6);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(doorCenterX, sd.y + sd.h / 2 + slideY, 6, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.strokeStyle = 'rgba(232, 121, 249, 0.35)';
+            ctx.setLineDash([4, 4]);
+            ctx.strokeRect(sd.x, sd.y, sd.w, sd.h);
+          }
+          ctx.restore();
+        }
+
+        for (const tg of this.treasureGems) {
+          if (tg.collected) continue;
+          ctx.save();
+          const bobY = tg.y + Math.sin(this.worldClock * 4 + tg.bobPhase) * 5;
+          ctx.translate(tg.x, bobY);
+          ctx.shadowColor = '#fde047';
+          ctx.shadowBlur = 18;
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath();
+          ctx.arc(0, 0, 9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fef9c3';
+          ctx.beginPath();
+          ctx.arc(-2, -2, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      drawPowerups(ctx) {
+        for (const pw of this.powerups) {
+          if (pw.collected) continue;
+          ctx.save();
+          const bobY = pw.y + Math.sin(this.worldClock * 3.8 + pw.bobPhase) * 6;
+          ctx.translate(pw.x, bobY);
+          const isWings = pw.kind === 'wings';
+
+          if (pw.hidden) {
+            ctx.globalAlpha = 0.72 + Math.sin(this.worldClock * 5) * 0.22;
+          }
+
+          ctx.shadowColor = isWings ? '#fde047' : '#c084fc';
+          ctx.shadowBlur = pw.hidden ? 26 : 22;
+          ctx.fillStyle = isWings ? 'rgba(250, 204, 21, 0.25)' : 'rgba(192, 132, 252, 0.25)';
+          ctx.strokeStyle = isWings ? '#fde047' : '#c084fc';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 16, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 14px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(isWings ? '🕊' : '🗿', 0, 1);
+          ctx.restore();
+        }
+      }
+
+      drawCeilingCollapse(ctx) {
+        for (const rk of this.fallingRocks) {
+          ctx.save();
+          ctx.fillStyle = '#44403c';
+          ctx.strokeStyle = '#fb923c';
+          ctx.lineWidth = 2;
+          this.roundRect(ctx, rk.x, rk.y, rk.w, rk.h, 8);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Techo derrumbándose progresivamente durante los 20s de Fase 2
+        if (this.boss && this.boss.phase === 2 && !this.boss.defeated) {
+          const progress = Math.max(0, Math.min(1, 1 - this.boss.phase2Timer / 20.0));
+          const ceilingBottomY = 70 + progress * 250;
+
+          ctx.save();
+          const grad = ctx.createLinearGradient(0, 0, 0, ceilingBottomY);
+          grad.addColorStop(0, '#1c1917');
+          grad.addColorStop(0.85, '#292524');
+          grad.addColorStop(1, '#991b1b');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, this.bounds.width, ceilingBottomY);
+
+          ctx.fillStyle = '#44403c';
+          ctx.strokeStyle = '#fb923c';
+          ctx.lineWidth = 2;
+          for (let x = 0; x < this.bounds.width; x += 68) {
+            const jag = ((x * 13) % 24) + Math.sin(this.worldClock * 10 + x) * 4;
+            ctx.beginPath();
+            ctx.moveTo(x, ceilingBottomY - 4);
+            ctx.lineTo(x + 34, ceilingBottomY + 24 + jag);
+            ctx.lineTo(x + 68, ceilingBottomY - 4);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+
+          if (this.boss.crushedByBoulder) {
+            ctx.fillStyle = '#57534e';
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 4;
+            ctx.shadowColor = '#f59e0b';
+            ctx.shadowBlur = 24;
+            ctx.beginPath();
+            ctx.arc(this.boss.x + this.boss.w / 2, this.boss.boulderY + 60, 74, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
+      drawCheckpoints(ctx) {
+        const isPoison = this.isPoisonTheme();
+        for (const cp of this.checkpoints) {
+          ctx.save();
+          ctx.fillStyle = '#292524';
+          ctx.strokeStyle = '#78716c';
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(cp.x - 4, cp.y - 38, 8, 38);
+          this.roundRect(ctx, cp.x - 12, cp.y - 44, 24, 9, 3);
+          ctx.fill();
+          ctx.stroke();
+
+          if (cp.activated) {
+            ctx.shadowColor = isPoison ? '#4ade80' : '#ff9100';
+            ctx.shadowBlur = 22;
+            ctx.fillStyle = isPoison ? '#22c55e' : '#ff6b1a';
+            const sway = Math.sin(this.worldClock * 11 + cp.x) * 3;
+            ctx.beginPath();
+            ctx.moveTo(cp.x - 10, cp.y - 44);
+            ctx.quadraticCurveTo(cp.x + sway, cp.y - 72, cp.x + 10, cp.y - 44);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = isPoison ? '#dcfce7' : '#fef08a';
+            ctx.beginPath();
+            ctx.moveTo(cp.x - 5, cp.y - 44);
+            ctx.quadraticCurveTo(cp.x + sway * 0.6, cp.y - 60, cp.x + 5, cp.y - 44);
+            ctx.closePath();
+            ctx.fill();
+          } else {
+            ctx.fillStyle = '#44403c';
+            ctx.beginPath();
+            ctx.arc(cp.x, cp.y - 46, 5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      drawGems(ctx) {
+        const isPoison = this.isPoisonTheme();
+        for (const g of this.gems) {
+          if (g.collected) continue;
+          ctx.save();
+          const bobY = g.y + Math.sin(this.worldClock * 3.6 + g.bobPhase) * 6;
+          ctx.translate(g.x, bobY);
+          ctx.rotate(Math.sin(this.worldClock * 2 + g.bobPhase) * 0.14);
+
+          ctx.shadowColor = isPoison ? '#a3e635' : '#fbbf24';
+          ctx.shadowBlur = 18;
+          ctx.fillStyle = isPoison ? '#4ade80' : '#f59e0b';
+          ctx.beginPath();
+          ctx.moveTo(0, -14);
+          ctx.lineTo(11, 0);
+          ctx.lineTo(0, 14);
+          ctx.lineTo(-11, 0);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = isPoison ? '#ecfccb' : '#fef9c3';
+          ctx.beginPath();
+          ctx.moveTo(0, -7);
+          ctx.lineTo(5, 0);
+          ctx.lineTo(0, 7);
+          ctx.lineTo(-5, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      drawHazards(ctx) {
+        const isPoison = this.isPoisonTheme();
+        for (const h of this.hazards) {
+          ctx.save();
+          if (h.kind === 'lava') {
+            // Fondo de lava o veneno tóxico verde
+            const grad = ctx.createLinearGradient(0, h.y, 0, h.y + h.h);
+            if (isPoison) {
+              grad.addColorStop(0, '#84cc16');
+              grad.addColorStop(0.28, '#22c55e');
+              grad.addColorStop(1, '#052e16');
+            } else {
+              grad.addColorStop(0, '#ff9100');
+              grad.addColorStop(0.32, '#ff3d00');
+              grad.addColorStop(1, '#7f1d1d');
+            }
+            ctx.fillStyle = grad;
+            ctx.fillRect(h.x, h.y + 6, h.w, h.h - 6);
+
+            // Vapor cálido / tóxico flotando justo encima de la superficie
+            const mistGrad = ctx.createLinearGradient(0, h.y - 38, 0, h.y + 10);
+            mistGrad.addColorStop(0, 'rgba(0,0,0,0)');
+            mistGrad.addColorStop(1, isPoison ? 'rgba(74, 222, 128, 0.24)' : 'rgba(255, 145, 0, 0.22)');
+            ctx.fillStyle = mistGrad;
+            ctx.fillRect(h.x, h.y - 38, h.w, 48);
+
+            // Múltiples ondas superpuestas con brillo
+            ctx.strokeStyle = isPoison ? 'rgba(190, 242, 100, 0.65)' : 'rgba(255, 210, 80, 0.6)';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            for (let lx = h.x; lx <= h.x + h.w; lx += 22) {
+              const wave = Math.sin(this.worldClock * 4.5 + lx * 0.04) * 3.5;
+              if (lx === h.x) ctx.moveTo(lx, h.y + 9 + wave);
+              else ctx.lineTo(lx, h.y + 9 + wave);
+            }
+            ctx.stroke();
+
+            ctx.fillStyle = isPoison ? '#d9f99d' : '#fef08a';
+            for (let lx = h.x; lx < h.x + h.w; lx += 24) {
+              const wave = Math.sin(this.worldClock * 5.2 + lx * 0.045) * 4;
+              ctx.beginPath();
+              ctx.arc(lx + 12, h.y + 6 + wave, 10, Math.PI, 0);
+              ctx.fill();
+            }
+
+            // Burbujas animadas que suben y estallan en la superficie
+            const bubbleStep = 95;
+            for (let bx = h.x + 28, idx = 0; bx < h.x + h.w - 20; bx += bubbleStep, idx++) {
+              const cycle = ((this.worldClock * (0.75 + (idx % 3) * 0.18)) + idx * 0.37) % 1;
+              const by = h.y + 28 - cycle * 32;
+              const br = cycle < 0.8 ? 2.5 + Math.sin(cycle * Math.PI) * 5.5 : (1 - cycle) * 18;
+              ctx.strokeStyle = isPoison ? 'rgba(217, 249, 157, 0.85)' : 'rgba(254, 240, 138, 0.85)';
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.arc(bx + Math.sin(this.worldClock * 3 + idx) * 6, by, Math.max(0.5, br), 0, Math.PI * 2);
+              ctx.stroke();
+            }
+
+            // Chispas / salpicaduras ascendentes aleatorias desde la superficie
+            for (let sx = h.x + 40, idx = 0; sx < h.x + h.w - 30; sx += 140, idx++) {
+              const pCycle = ((this.worldClock * 1.45) + idx * 0.61) % 1;
+              const sy = h.y + 4 - Math.sin(pCycle * Math.PI) * (18 + (idx % 3) * 14);
+              ctx.fillStyle = isPoison ? '#bef264' : '#fde047';
+              ctx.globalAlpha = 1 - pCycle * 0.85;
+              ctx.beginPath();
+              ctx.arc(sx + Math.sin(idx * 2 + this.worldClock * 2) * 12, sy, 2.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+          } else if (h.kind === 'spikes' || h.kind === 'ceilingSpikes') {
+            ctx.fillStyle = isPoison ? '#a855f7' : '#fb7185';
+            ctx.shadowColor = isPoison ? '#9333ea' : '#e11d48';
+            ctx.shadowBlur = 10;
+            const spikeW = 16;
+            const count = Math.max(1, Math.floor(h.w / spikeW));
+            const actualW = h.w / count;
+            for (let i = 0; i < count; i++) {
+              const sx = h.x + i * actualW;
+              ctx.beginPath();
+              if (h.kind === 'ceilingSpikes') {
+                ctx.moveTo(sx, h.y);
+                ctx.lineTo(sx + actualW / 2, h.y + h.h);
+                ctx.lineTo(sx + actualW, h.y);
+              } else {
+                ctx.moveTo(sx, h.y + h.h);
+                ctx.lineTo(sx + actualW / 2, h.y);
+                ctx.lineTo(sx + actualW, h.y + h.h);
+              }
+              ctx.closePath();
+              ctx.fill();
+            }
+          } else if (h.kind === 'saw') {
+            const cx = h.x + h.w / 2;
+            const cy = h.y + h.h / 2;
+            const r = h.w / 2 + 2;
+            ctx.translate(cx, cy);
+            ctx.rotate(h.angle || 0);
+            ctx.shadowColor = isPoison ? '#4ade80' : '#ff3d00';
+            ctx.shadowBlur = 16;
+            ctx.fillStyle = isPoison ? '#7e22ce' : '#991b1b';
+            ctx.strokeStyle = isPoison ? '#86efac' : '#fde047';
+            ctx.lineWidth = 2;
+
+            ctx.beginPath();
+            const teeth = 10;
+            for (let i = 0; i < teeth * 2; i++) {
+              const ang = (i * Math.PI) / teeth;
+              const rad = i % 2 === 0 ? r + 4 : r - 3;
+              const px = Math.cos(ang) * rad;
+              const py = Math.sin(ang) * rad;
+              if (i === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = isPoison ? '#4ade80' : '#fbbf24';
+            ctx.beginPath();
+            ctx.arc(0, 0, 5, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (h.kind === 'fireball') {
+            const cx = h.x + h.w / 2;
+            const cy = h.y + h.h / 2;
+            const r = h.w / 2;
+            ctx.shadowColor = '#ff6b1a';
+            ctx.shadowBlur = 22;
+            ctx.fillStyle = '#ff3d00';
+            ctx.beginPath();
+            ctx.arc(cx, cy, r + 2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(cx, cy, r * 0.56, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (h.kind === 'laser') {
+            ctx.fillStyle = '#44403c';
+            ctx.fillRect(h.x - 4, h.y - 6, h.w + 8, 8);
+            ctx.fillRect(h.x - 4, h.y + h.h - 2, h.w + 8, 8);
+            if (h.active) {
+              ctx.shadowColor = isPoison ? '#4ade80' : '#ff3d00';
+              ctx.shadowBlur = 20;
+              ctx.fillStyle = isPoison ? '#22c55e' : '#ff3d00';
+              ctx.fillRect(h.x + 2, h.y, Math.max(4, h.w - 4), h.h);
+              ctx.fillStyle = isPoison ? '#ecfccb' : '#fef08a';
+              ctx.fillRect(h.x + h.w / 2 - 2, h.y, 4, h.h);
+            } else {
+              ctx.strokeStyle = isPoison ? 'rgba(74, 222, 128, 0.35)' : 'rgba(255, 107, 26, 0.3)';
+              ctx.setLineDash([6, 6]);
+              ctx.beginPath();
+              ctx.moveTo(h.x + h.w / 2, h.y);
+              ctx.lineTo(h.x + h.w / 2, h.y + h.h);
+              ctx.stroke();
+            }
+          } else if (h.kind === 'acidGeyser') {
+            if (h.active) {
+              const gGrad = ctx.createLinearGradient(0, h.y + h.h, 0, h.y);
+              gGrad.addColorStop(0, '#166534');
+              gGrad.addColorStop(0.5, '#22c55e');
+              gGrad.addColorStop(1, '#bef264');
+              ctx.shadowColor = '#4ade80';
+              ctx.shadowBlur = 22;
+              ctx.fillStyle = gGrad;
+              ctx.fillRect(h.x + 6, h.y, h.w - 12, h.h);
+              ctx.fillStyle = '#ecfccb';
+              ctx.beginPath();
+              ctx.arc(h.x + h.w / 2, h.y + 8, h.w * 0.45, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              ctx.fillStyle = 'rgba(74, 222, 128, 0.35)';
+              ctx.fillRect(h.x + 8, h.y + h.h - 14, h.w - 16, 14);
+            }
+          }
+          ctx.restore();
+        }
+      }
+
+      drawEnemies(ctx) {
+        for (const en of this.enemies) {
+          if (!en.alive) continue;
+          ctx.save();
+          const isFrozen = en.freezeTimer > 0;
+          const isToxic = en.kind && en.kind.startsWith('poison_');
+          const bounce = Math.sin(this.worldClock * (isFrozen ? 2.5 : 8.5) + en.x * 0.05) * 2.5;
+
+          const bodyColor = en.hitFlash > 0
+            ? '#ffffff'
+            : (isFrozen ? '#38bdf8' : (isToxic ? '#22c55e' : (en.kind === 'sentinel' ? '#dc2626' : '#f97316')));
+          const borderColor = isFrozen ? '#e0f2fe' : (isToxic ? '#d8b4fe' : '#fde047');
+
+          ctx.shadowColor = isFrozen ? '#38bdf8' : (isToxic ? '#4ade80' : '#ff5722');
+          ctx.shadowBlur = isFrozen ? 18 : 12;
+          ctx.fillStyle = bodyColor;
+          ctx.strokeStyle = borderColor;
+          ctx.lineWidth = 2;
+
+          this.roundRect(ctx, en.x, en.y + bounce, en.w, en.h - bounce, 9);
+          ctx.fill();
+          ctx.stroke();
+
+          if (en.kind === 'sentinel' || en.kind === 'poison_sentinel') {
+            ctx.fillStyle = borderColor;
+            ctx.beginPath();
+            ctx.moveTo(en.x + 4, en.y + bounce);
+            ctx.lineTo(en.x + 9, en.y - 8 + bounce);
+            ctx.lineTo(en.x + 14, en.y + bounce);
+            ctx.moveTo(en.x + en.w - 14, en.y + bounce);
+            ctx.lineTo(en.x + en.w - 9, en.y - 8 + bounce);
+            ctx.lineTo(en.x + en.w - 4, en.y + bounce);
+            ctx.fill();
+          }
+
+          ctx.fillStyle = '#0c0a09';
+          const eyeOffset = en.vx >= 0 ? 4 : -4;
+          ctx.fillRect(en.x + en.w / 2 + eyeOffset - 6, en.y + 11 + bounce, 4, 5);
+          ctx.fillRect(en.x + en.w / 2 + eyeOffset + 2, en.y + 11 + bounce, 4, 5);
+
+          if (en.hp < en.maxHp) {
+            ctx.fillStyle = 'rgba(0,0,0,0.65)';
+            ctx.fillRect(en.x, en.y - 11, en.w, 4);
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(en.x, en.y - 11, en.w * (en.hp / en.maxHp), 4);
+          }
+          ctx.restore();
+        }
+      }
+
+      drawBoss(ctx) {
+        if (!this.boss || this.boss.defeated) return;
+        const b = this.boss;
+        ctx.save();
+        const isChilled = b.chillTimer > 0;
+        const isPhase2 = b.phase === 2;
+        const hover = Math.sin(this.worldClock * 3.5) * (isPhase2 ? 8 : 5);
+
+        ctx.translate(b.x, b.y + hover);
+        if (isPhase2) {
+          ctx.globalAlpha = 0.88;
+        }
+
+        const grad = ctx.createLinearGradient(0, 0, 0, b.h);
+        if (b.hitFlashTimer > 0) {
+          grad.addColorStop(0, '#ffffff');
+          grad.addColorStop(1, '#e0f2fe');
+        } else if (isChilled) {
+          grad.addColorStop(0, '#7dd3fc');
+          grad.addColorStop(1, '#0284c7');
+        } else {
+          grad.addColorStop(0, '#f59e0b');
+          grad.addColorStop(0.55, '#dc2626');
+          grad.addColorStop(1, '#450a0a');
+        }
+
+        ctx.shadowColor = isChilled ? '#38bdf8' : '#ff3d00';
+        ctx.shadowBlur = 28;
+        ctx.fillStyle = grad;
+        ctx.strokeStyle = isChilled ? '#e0f2fe' : '#fde047';
+        ctx.lineWidth = 3;
+        this.roundRect(ctx, 0, 18, b.w, b.h - 18, 22);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = isChilled ? '#bae6fd' : '#fbbf24';
+        ctx.beginPath();
+        ctx.moveTo(16, 22);
+        ctx.lineTo(28, -10);
+        ctx.lineTo(44, 18);
+        ctx.lineTo(b.w / 2, -16);
+        ctx.lineTo(b.w - 44, 18);
+        ctx.lineTo(b.w - 28, -10);
+        ctx.lineTo(b.w - 16, 22);
+        ctx.closePath();
+        ctx.fill();
+
+        const eyeY = 58;
+        ctx.fillStyle = '#0c0a09';
+        this.roundRect(ctx, 22, eyeY - 8, b.w - 44, 24, 8);
+        ctx.fill();
+        ctx.fillStyle = isChilled ? '#e0f2fe' : '#fef08a';
+        ctx.beginPath();
+        ctx.arc(40, eyeY + 4, 7, 0, Math.PI * 2);
+        ctx.arc(b.w - 40, eyeY + 4, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = isChilled ? 'rgba(186, 230, 253, 0.8)' : 'rgba(255, 220, 100, 0.85)';
+        ctx.beginPath();
+        ctx.arc(b.w / 2, 108, 16 + Math.sin(this.worldClock * 8) * 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      drawProjectiles(ctx) {
+        for (const ip of this.iceProjectiles) {
+          ctx.save();
+          ctx.translate(ip.x, ip.y);
+          ctx.shadowColor = '#38bdf8';
+          ctx.shadowBlur = 16;
+          ctx.fillStyle = '#0ea5e9';
+          ctx.strokeStyle = '#f0f9ff';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(ip.r + 3, 0);
+          ctx.lineTo(0, -ip.r);
+          ctx.lineTo(-ip.r - 3, 0);
+          ctx.lineTo(0, ip.r);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (const ep of this.enemyProjectiles) {
+          ctx.save();
+          ctx.translate(ep.x, ep.y);
+          ctx.shadowColor = '#ff3d00';
+          ctx.shadowBlur = 18;
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.arc(0, 0, ep.r + 1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(0, 0, ep.r * 0.55, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      drawGoal(ctx) {
+        if (!this.goal) return;
+        const g = this.goal;
+        const locked = g.lockedUntilBossDefeated && this.boss && !this.boss.defeated;
+        const isPoison = this.isPoisonTheme();
+        ctx.save();
+        const cx = g.x + g.w / 2;
+        const cy = g.y + g.h / 2;
+
+        const pulse = 1 + Math.sin(this.worldClock * 4) * 0.08;
+        ctx.shadowColor = locked ? '#64748b' : (isPoison ? '#4ade80' : '#f59e0b');
+        ctx.shadowBlur = locked ? 8 : 30;
+
+        ctx.fillStyle = locked ? 'rgba(51, 65, 85, 0.4)' : (isPoison ? 'rgba(147, 51, 234, 0.35)' : 'rgba(245, 158, 11, 0.25)');
+        ctx.strokeStyle = locked ? '#94a3b8' : (isPoison ? '#c084fc' : '#fbbf24');
+        ctx.lineWidth = 4;
+        this.roundRect(ctx, g.x, g.y, g.w, g.h, 24);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.translate(cx, cy);
+        ctx.scale(pulse, pulse);
+        ctx.fillStyle = locked ? '#475569' : (isPoison ? '#22c55e' : '#ff6b1a');
+        this.roundRect(ctx, -g.w * 0.3, -g.h * 0.34, g.w * 0.6, g.h * 0.68, 16);
+        ctx.fill();
+
+        ctx.fillStyle = locked ? '#cbd5e1' : (isPoison ? '#f0fdf4' : '#fef9c3');
+        ctx.beginPath();
+        ctx.arc(0, 0, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      drawPlayer(ctx) {
+        const p = this.player;
+        const hasWings = p.powerType === 'wings';
+        const isGiant = p.powerType === 'giant';
+
+        for (const t of p.trail) {
+          ctx.save();
+          ctx.globalAlpha = t.alpha * 0.55;
+          ctx.fillStyle = isGiant ? '#c084fc' : '#fb923c';
+          this.roundRect(ctx, t.x, t.y, t.w, t.h, 9);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.save();
+        const cx = p.x + p.w / 2;
+        const bottomY = p.y + p.h;
+        ctx.translate(cx, bottomY);
+        ctx.scale(p.scaleX, p.scaleY);
+
+        if (hasWings) {
+          const flap = Math.sin(this.worldClock * 16) * 8;
+          ctx.fillStyle = 'rgba(253, 224, 71, 0.88)';
+          ctx.strokeStyle = '#fef9c3';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(-8, -p.h * 0.58);
+          ctx.quadraticCurveTo(-30, -p.h * 0.9 + flap, -34, -p.h * 0.42 + flap);
+          ctx.quadraticCurveTo(-18, -p.h * 0.36, -8, -p.h * 0.42);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(8, -p.h * 0.58);
+          ctx.quadraticCurveTo(30, -p.h * 0.9 + flap, 34, -p.h * 0.42 + flap);
+          ctx.quadraticCurveTo(18, -p.h * 0.36, 8, -p.h * 0.42);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = isGiant ? '#a855f7' : '#dc2626';
+        ctx.beginPath();
+        ctx.moveTo(-p.facing * 5, -p.h + 10);
+        ctx.quadraticCurveTo(
+          -p.facing * (isGiant ? 28 : 20),
+          -p.h * 0.4 + Math.sin(this.worldClock * 12) * 4,
+          -p.facing * (isGiant ? 22 : 16),
+          -6
+        );
+        ctx.lineTo(-p.facing * 2, -10);
+        ctx.closePath();
+        ctx.fill();
+
+        const bodyColor = p.dashTimer > 0 ? '#fef08a' : (isGiant ? '#d8b4fe' : (hasWings ? '#fde68a' : '#fff7ed'));
+        const glowColor = p.dashTimer > 0 ? '#fbbf24' : (isGiant ? '#a855f7' : (hasWings ? '#facc15' : '#ff6b1a'));
+        ctx.shadowColor = glowColor;
+        ctx.shadowBlur = p.dashTimer > 0 ? 26 : (isGiant ? 22 : 14);
+        ctx.fillStyle = bodyColor;
+        this.roundRect(ctx, -p.w / 2, -p.h, p.w, p.h, isGiant ? 12 : 9);
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#0c0a09';
+        const visorW = isGiant ? 28 : 18;
+        const visorX = p.facing === 1 ? -2 : -visorW + 2;
+        this.roundRect(ctx, visorX, -p.h + (isGiant ? 12 : 9), visorW, isGiant ? 12 : 9, 4);
+        ctx.fill();
+
+        ctx.fillStyle = p.wallSliding !== 0 ? '#34d399' : '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(visorX + (p.facing === 1 ? visorW - 5 : 5), -p.h + (isGiant ? 18 : 13.5), isGiant ? 3.8 : 2.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      drawParticles(ctx) {
+        for (const pt of this.particles) {
+          pt.draw(ctx);
+        }
+      }
+
+      roundRect(ctx, x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+      }
+
+      loop(timestamp) {
+        const rawDt = (timestamp - this.lastTimestamp) / 1000;
+        this.lastTimestamp = timestamp;
+        const dt = Math.min(rawDt, 0.05);
+
+        this.update(dt);
+        this.draw();
+
+        requestAnimationFrame((ts) => this.loop(ts));
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      new ParkourGame();
+    });
+  </script>
+</body>
+</html>

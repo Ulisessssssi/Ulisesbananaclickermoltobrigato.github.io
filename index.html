@@ -1,0 +1,2805 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PACO: EL SOBERANO — Dungeon Action RPG</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-obsidian: #08070c;
+      --gold: #f5c542;
+      --crimson: #e11d48;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 25%, #1a1224 0%, #09080e 65%, #040406 100%);
+      color: #f8fafc;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow: hidden;
+    }
+    .font-fantasy { font-family: 'Cinzel', Georgia, serif; }
+    .game-shell {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      gap: 8px;
+    }
+    .canvas-frame {
+      position: relative;
+      width: 100%;
+      max-width: 1180px;
+      flex: 1 1 auto;
+      min-height: 0;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(245, 197, 66, 0.48);
+      box-shadow: 0 0 75px rgba(0, 0, 0, 0.92), 0 0 36px rgba(245, 197, 66, 0.18), inset 0 0 40px rgba(0, 0, 0, 0.45);
+      background: #0b0910;
+    }
+    .canvas-frame::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 50%, transparent 62%, rgba(2, 2, 6, 0.58) 100%);
+      z-index: 5;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .btn-fantasy {
+      background: linear-gradient(135deg, #f5c542 0%, #d97706 100%);
+      color: #160f04;
+      font-weight: 800;
+      border: 1px solid rgba(254, 240, 138, 0.7);
+      box-shadow: 0 6px 20px rgba(245, 197, 66, 0.28), inset 0 1px 0 rgba(255,255,255,0.45);
+      transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease;
+    }
+    .btn-fantasy:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px) scale(1.02);
+      box-shadow: 0 10px 26px rgba(245, 197, 66, 0.42);
+    }
+    .btn-fantasy:active { transform: translateY(1px) scale(0.98); }
+    .btn-dark {
+      background: rgba(20, 16, 29, 0.85);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      transition: all 0.15s ease;
+    }
+    .btn-dark:hover {
+      border-color: rgba(245, 197, 66, 0.55);
+      background: rgba(34, 26, 48, 0.95);
+    }
+    .btn-secret {
+      background: rgba(20, 16, 29, 0.35);
+      color: rgba(245, 197, 66, 0.35);
+      border: 1px solid rgba(245, 197, 66, 0.12);
+      transition: all 0.18s ease;
+    }
+    .btn-secret:hover {
+      opacity: 1;
+      color: #fef08a;
+      background: rgba(159, 18, 57, 0.65);
+      border-color: rgba(245, 197, 66, 0.7);
+    }
+    .diff-active {
+      border-color: #f5c542 !important;
+      background: linear-gradient(180deg, rgba(245, 197, 66, 0.22), rgba(225, 29, 72, 0.14)) !important;
+      box-shadow: 0 0 22px rgba(245, 197, 66, 0.25);
+    }
+    .overlay-panel {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at 50% 40%, rgba(15, 10, 22, 0.72), rgba(5, 4, 8, 0.92));
+      backdrop-filter: blur(6px);
+      z-index: 20;
+    }
+    .taunt-banner {
+      position: absolute;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: none;
+      z-index: 15;
+      padding: 8px 20px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(24,10,20,0.92), rgba(66,14,34,0.92), rgba(24,10,20,0.92));
+      border: 1px solid rgba(245, 197, 66, 0.75);
+      box-shadow: 0 0 28px rgba(225, 29, 72, 0.45);
+      color: #fef08a;
+      font-weight: 700;
+      font-size: clamp(0.82rem, 1.7vw, 1.05rem);
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      opacity: 0;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    .taunt-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="game-shell">
+    <!-- Barra superior compacta fuera del canvas -->
+    <div class="w-full max-w-[1180px] flex flex-wrap items-center justify-between gap-2 px-2">
+      <div class="flex items-center gap-2.5">
+        <span class="font-fantasy text-sm sm:text-base font-black tracking-wider text-amber-300">PACO: EL SOBERANO</span>
+        <span id="roomBadge" class="text-xs px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-200 font-semibold">
+          Mazmorra
+        </span>
+      </div>
+      <div class="flex items-center gap-2 text-xs text-slate-300">
+        <span class="hidden md:inline text-slate-400">WASD · Espacio Dash · Click/J Tajo · Click Der/K Rayo · Q TP (Pacovero)</span>
+        <button id="btnAudio" class="btn-dark px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5" type="button">
+          <span id="audioIcon">🔊</span>
+          <span id="audioLabel">Audio ON</span>
+        </button>
+        <button id="btnRestartTop" class="btn-dark px-3 py-1.5 rounded-lg font-semibold hidden" type="button">
+          Reiniciar
+        </button>
+        <button id="btnSecretBoss" class="btn-secret px-2 py-1.5 rounded-lg font-semibold opacity-35" type="button" title="···" aria-label="Salto secreto a Paco">
+          ···
+        </button>
+      </div>
+    </div>
+
+    <!-- Contenedor del Canvas -->
+    <div class="canvas-frame" id="canvasFrame">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- Frase arrogante de Paco -->
+      <div id="tauntBanner" class="taunt-banner"></div>
+
+      <!-- Pantalla de Título -->
+      <div id="titleOverlay" class="overlay-panel">
+        <div class="w-full max-w-xl rounded-2xl border border-amber-400/40 bg-[#120d1b]/95 p-6 sm:p-8 text-center shadow-2xl">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/15 border border-rose-400/40 text-rose-200 text-xs font-bold uppercase tracking-widest mb-3">
+            ✨ Mazmorra 2D · Acto I y Acto II ✨
+          </div>
+          <h1 class="font-fantasy text-3xl sm:text-5xl font-black tracking-wide text-transparent bg-clip-text bg-gradient-to-b from-amber-200 via-amber-400 to-rose-500 drop-shadow">
+            PACO: EL SOBERANO
+          </h1>
+          <p class="mt-2.5 text-sm sm:text-base text-slate-300 leading-relaxed">
+            Cruza las salas malditas, recoge pociones y cartas arcanas, y enfréntate al ser más guapo, arrogante y letal de la historia... dos veces.
+          </p>
+
+          <!-- Selector de Dificultad -->
+          <div class="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-left">
+            <button type="button" data-diff="normal" class="diff-btn diff-active rounded-xl p-3 border border-white/15 bg-white/5 transition">
+              <div class="font-bold text-amber-300 text-sm">Normal</div>
+              <div class="text-[11px] text-slate-300 mt-0.5">Para aventureros con dignidad.</div>
+            </button>
+            <button type="button" data-diff="brutal" class="diff-btn rounded-xl p-3 border border-white/15 bg-white/5 transition">
+              <div class="font-bold text-rose-400 text-sm">Brutal</div>
+              <div class="text-[11px] text-slate-300 mt-0.5">Más proyectiles y castigos rápidos.</div>
+            </button>
+            <button type="button" data-diff="paco" class="diff-btn rounded-xl p-3 border border-white/15 bg-white/5 transition">
+              <div class="font-bold text-fuchsia-300 text-sm">MODO PACO</div>
+              <div class="text-[11px] text-slate-300 mt-0.5">Locura absoluta. Suerte, cariño.</div>
+            </button>
+          </div>
+
+          <div class="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <button id="btnStart" type="button" class="btn-fantasy w-full sm:w-auto px-8 py-3 rounded-xl text-base font-fantasy tracking-wider">
+              ENTRAR A LA MAZMORRA
+            </button>
+          </div>
+
+          <div class="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-slate-400 border-t border-white/10 pt-4">
+            <div><strong class="text-amber-200">WASD / Flechas</strong> Mover</div>
+            <div><strong class="text-amber-200">Espacio / Shift</strong> Dash (i-frames)</div>
+            <div><strong class="text-amber-200">Click / J / Z</strong> Tajo</div>
+            <div><strong class="text-amber-200">Click Der / K / X</strong> Rayo</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pantalla de Derrota / Victoria -->
+      <div id="endOverlay" class="overlay-panel hidden">
+        <div class="w-full max-w-md rounded-2xl border border-amber-400/45 bg-[#120d1b]/95 p-6 sm:p-7 text-center shadow-2xl">
+          <div id="endBadge" class="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest mb-2"></div>
+          <h2 id="endTitle" class="font-fantasy text-3xl sm:text-4xl font-black text-amber-300"></h2>
+          <p id="endSubtitle" class="mt-2 text-sm text-slate-300"></p>
+
+          <div class="mt-5 grid grid-cols-2 gap-2.5 text-left">
+            <div class="rounded-xl bg-white/5 border border-white/10 p-3">
+              <div class="text-[11px] text-slate-400">Tiempo</div>
+              <div id="statTime" class="text-lg font-extrabold text-amber-200">0.0s</div>
+            </div>
+            <div class="rounded-xl bg-white/5 border border-white/10 p-3">
+              <div class="text-[11px] text-slate-400">Dashes</div>
+              <div id="statDashes" class="text-lg font-extrabold text-sky-300">0</div>
+            </div>
+            <div class="rounded-xl bg-white/5 border border-white/10 p-3">
+              <div class="text-[11px] text-slate-400">Golpes recibidos</div>
+              <div id="statHits" class="text-lg font-extrabold text-rose-400">0</div>
+            </div>
+            <div class="rounded-xl bg-white/5 border border-white/10 p-3">
+              <div class="text-[11px] text-slate-400">Dificultad</div>
+              <div id="statDiff" class="text-lg font-extrabold text-fuchsia-300">Normal</div>
+            </div>
+          </div>
+
+          <button id="btnRetry" type="button" class="btn-fantasy mt-6 w-full py-3 rounded-xl font-fantasy text-base tracking-wider">
+            REINTENTAR
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // 1. AUDIO SINTETIZADO (Web Audio API) + MÚSICA DE FONDO
+      // =========================================================================
+      const MUSIC_URLS = {
+        dungeon: 'https://lambda.vgmtreasurechest.com/soundtracks/the-binding-of-isaac-rebirth-ost/gaipyyxr/02.%20Diptera%20Sonata.mp3',
+        secret: 'https://lambda.vgmtreasurechest.com/soundtracks/the-binding-of-isaac-rebirth-ost/yagfkijw/05.%20The%20Forgotten%20%28Secret%20Room%29.mp3',
+        boss: 'https://lambda.vgmtreasurechest.com/soundtracks/the-binding-of-isaac-soundtrack/ydvukptb/07%20Divine%20Combat.mp3'
+      };
+
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+          this.tracks = {};
+          this.currentTrackKey = null;
+          Object.entries(MUSIC_URLS).forEach(([key, url]) => {
+            const audio = new Audio(url);
+            audio.loop = true;
+            audio.volume = 0.35;
+            audio.preload = 'none';
+            this.tracks[key] = audio;
+          });
+        }
+        playMusic(key) {
+          if (this.currentTrackKey === key) {
+            if (!this.muted && this.tracks[key] && this.tracks[key].paused) {
+              this.tracks[key].play().catch(() => {});
+            }
+            return;
+          }
+          if (this.currentTrackKey && this.tracks[this.currentTrackKey]) {
+            this.tracks[this.currentTrackKey].pause();
+            this.tracks[this.currentTrackKey].currentTime = 0;
+          }
+          this.currentTrackKey = key;
+          if (!this.muted && key && this.tracks[key]) {
+            this.tracks[key].currentTime = 0;
+            this.tracks[key].play().catch(() => {});
+          }
+        }
+        stopMusic() {
+          if (this.currentTrackKey && this.tracks[this.currentTrackKey]) {
+            this.tracks[this.currentTrackKey].pause();
+            this.tracks[this.currentTrackKey].currentTime = 0;
+          }
+          this.currentTrackKey = null;
+        }
+        ensure() {
+          if (this.muted) return null;
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        }
+        toggleMute() {
+          this.muted = !this.muted;
+          if (this.currentTrackKey && this.tracks[this.currentTrackKey]) {
+            if (this.muted) {
+              this.tracks[this.currentTrackKey].pause();
+            } else {
+              this.tracks[this.currentTrackKey].play().catch(() => {});
+            }
+          }
+          return this.muted;
+        }
+        tone(freq, endFreq, dur, type = 'triangle', gainVal = 0.12, delay = 0) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime + delay;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+          gain.gain.setValueAtTime(gainVal, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.02);
+        }
+        slash() { this.tone(520, 120, 0.11, 'sawtooth', 0.09); }
+        bolt() { this.tone(880, 260, 0.15, 'triangle', 0.08); }
+        dash() { this.tone(240, 620, 0.12, 'sine', 0.09); }
+        hitEnemy() { this.tone(190, 65, 0.09, 'square', 0.08); }
+        playerHurt() {
+          this.tone(170, 52, 0.24, 'sawtooth', 0.16);
+          this.tone(110, 40, 0.26, 'square', 0.1);
+        }
+        potion() {
+          this.tone(440, 660, 0.11, 'sine', 0.1);
+          this.tone(660, 990, 0.16, 'sine', 0.1, 0.08);
+        }
+        card() {
+          this.tone(523, 784, 0.14, 'triangle', 0.11);
+          this.tone(784, 1046, 0.2, 'sine', 0.11, 0.09);
+        }
+        portal() {
+          this.tone(300, 920, 0.45, 'sine', 0.12);
+          this.tone(450, 1200, 0.45, 'triangle', 0.08, 0.05);
+        }
+        telegraph() { this.tone(740, 980, 0.14, 'sine', 0.05); }
+        laser() { this.tone(1200, 180, 0.32, 'sawtooth', 0.11); }
+        phaseShift() {
+          this.tone(220, 880, 0.5, 'sawtooth', 0.13);
+          this.tone(330, 1320, 0.55, 'triangle', 0.1, 0.08);
+        }
+        victory() {
+          [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => {
+            this.tone(n, n * 1.02, 0.32, 'triangle', 0.12, i * 0.11);
+          });
+        }
+      }
+      const sfx = new SoundEngine();
+
+      // =========================================================================
+      // 2. CONFIGURACIÓN DE DIFICULTAD, CARTAS Y CONSTANTES
+      // =========================================================================
+      // +25% más de vida para Paco 1 respecto a los valores anteriores
+      const DIFFICULTIES = {
+        normal: {
+          label: 'Normal',
+          bossHp: Math.round(945 * 1.25),   // 1181
+          bossDmgMult: 0.70,
+          bulletSpeedMult: 0.70,
+          cooldownMult: 1.30,
+          enemyHpMult: 0.95
+        },
+        brutal: {
+          label: 'Brutal',
+          bossHp: Math.round(1295 * 1.25),  // 1619
+          bossDmgMult: 0.91,
+          bulletSpeedMult: 0.85,
+          cooldownMult: 1.12,
+          enemyHpMult: 1.25
+        },
+        paco: {
+          label: 'MODO PACO',
+          bossHp: Math.round(1715 * 1.25),  // 2144
+          bossDmgMult: 1.15,
+          bulletSpeedMult: 1.02,
+          cooldownMult: 0.92,
+          enemyHpMult: 1.55
+        }
+      };
+
+      const CARD_POOL = [
+        { id: 'fuerza',   name: 'Fuerza inauditable',  desc: '+30% de daño',                                              color: '#f59e0b' },
+        { id: 'castano',  name: 'Castaño rojo',        desc: 'Tus proyectiles se vuelven láseres',                        color: '#ef4444' },
+        { id: 'linterna', name: 'Linterna velocista',  desc: '+20% de velocidad',                                         color: '#facc15' },
+        { id: 'guardia',  name: 'Guardia dura',        desc: '+1 escudo que se recarga cada 20s',                         color: '#38bdf8' },
+        { id: 'pacovero', name: 'Pacovero',            desc: 'Teletransporte detrás de enemigos con Q',                   color: '#a855f7' }
+      ];
+
+      const WORLD_W = 1120;
+      const WORLD_H = 660;
+      const WALL_T = 54;
+
+      const TAUNTS_P2 = [
+        '¿Te duele la cara de mirar tanta perfección?',
+        'Mi gomina tiene más poder que tu espada.',
+        'Ni en tus mejores sueños tendrías esta mandíbula.',
+        '¡Cuidado con el reflejo, que ciega a los mediocres!'
+      ];
+      const TAUNTS_P3 = [
+        '¡AHORA SÍ QUE ME DESPEINO! ¡TIEMBLA!',
+        '¡La belleza absoluta no conoce misericordia!',
+        '¡Un segundo de distracción y eres historia!'
+      ];
+      const TAUNTS_P4 = [
+        '¡MI MIRADA ES LÁSER PURO! ¡INTENTA ESQUIVAR ESTO!',
+        '¡CUARTA FASE: TELETRANSPORTE Y FUEGO DIVINO!',
+        '¡NO PUEDES HUIR DE MIS OJOS, MORTAL!'
+      ];
+      const TAUNTS_P2_BOSS = {
+        p1: ['¡Jajaja! ¿Creías que había caído? ¡Os traigo compañía!', '¡Mis súbditos te darán la bienvenida!'],
+        p2: ['¡TOMA MI CAPA REAL! ¡MÁS LÁSERES QUE NUNCA!', '¡Nadie escapa del vuelo del Soberano!'],
+        p3: ['¡AHORA EN EL CENTRO! ¡INTENTA TOCARME SI PUEDES!', '¡OLEADA SUPREMA! ¡Espera a que me canse!'],
+        tired: ['*Uff...* Dame un segundo... se me acaba el aliento...']
+      };
+
+      // =========================================================================
+      // 3. ESTADO GLOBAL DEL JUEGO
+      // =========================================================================
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const frameEl = document.getElementById('canvasFrame');
+
+      const state = {
+        mode: 'title', // title | dungeon | boss | victory | defeat
+        diffKey: 'normal',
+        roomIndex: 0, // 0..4 (Acto I), 5..8 (Acto II)
+        bossTier: 1,  // 1 = Paco original, 2 = Nuevo Paco
+        time: 0,
+        runTime: 0,
+        hitstop: 0,
+        shake: 0,
+        flashAlpha: 0,
+        flashColor: '#ffffff',
+        mouse: { x: WORLD_W * 0.6, y: WORLD_H * 0.5, worldX: WORLD_W * 0.6, worldY: WORLD_H * 0.5 },
+        keys: new Set(),
+        stats: { dashes: 0, hitsTaken: 0 },
+        tauntTimer: 0,
+        camera: { x: 0, y: 0 }
+      };
+
+      const player = {
+        x: 200,
+        y: WORLD_H / 2,
+        r: 17,
+        vx: 0,
+        vy: 0,
+        hp: 100,
+        maxHp: 100,
+        shield: 0,
+        maxShield: 60,
+        facing: 0,
+        dashTimer: 0,
+        dashCooldown: 0,
+        dashDirX: 1,
+        dashDirY: 0,
+        invulnTimer: 0,
+        speedBoostTimer: 0,
+        slashTimer: 0,
+        slashCooldown: 0,
+        slashAngle: 0,
+        slashHitIds: new Set(),
+        boltCooldown: 0,
+        qCooldown: 0,
+        guardRechargeTimer: 0,
+        guardReady: false,
+        cards: new Set(),
+        trail: [],
+        capeWave: 0
+      };
+
+      let rooms = [];
+      let enemies = [];
+      let potions = [];
+      let flyingPotions = [];
+      let roomCards = [];
+      let ambientDust = [];
+      let portal = null;
+      let secretPortal = null;
+      let secretRoom = null;
+      let inSecretRoom = false;
+      let playerBolts = [];
+      let playerLasers = [];
+      let enemyBullets = [];
+      let particles = [];
+      let floatingTexts = [];
+      let telegraphs = [];
+      let lasers = [];
+      let shockwaves = [];
+      let capes = [];
+      let boss = null;
+
+      // =========================================================================
+      // 4. CONSTRUCCIÓN DE MAZMORRA (5 SALAS ACTO I + 4 SALAS ACTO II)
+      // =========================================================================
+      function buildDungeon() {
+        const d = DIFFICULTIES[state.diffKey];
+        const makePillars = (coords) => coords.map(([x, y, w, h]) => ({ x, y, w, h }));
+        const hasSecretRoom = Math.random() < 0.5;
+
+        rooms = [
+          // === ACTO I (Salas 1..5) ===
+          {
+            name: 'Sala 1 · Cámara del Polvo',
+            floorTone: '#13101a',
+            accent: '#f5c542',
+            moss: true,
+            cleared: false,
+            pillars: makePillars([[340, 210, 56, 56], [720, 400, 56, 56]]),
+            torches: [[180, 92], [560, 92], [940, 92], [180, WORLD_H - 92], [940, WORLD_H - 92]],
+            enemies: [
+              { type: 'slime', x: 560, y: 240, hp: Math.round(52 * d.enemyHpMult) },
+              { type: 'slime', x: 640, y: 430, hp: Math.round(52 * d.enemyHpMult) },
+              { type: 'skeleton', x: 860, y: 330, hp: Math.round(70 * d.enemyHpMult) }
+            ],
+            potions: [{ x: 470, y: 330, heal: 35, kind: 'hp', taken: false }],
+            exit: { x: WORLD_W - 105, y: WORLD_H / 2, r: 34, unlocked: false }
+          },
+          {
+            name: 'Sala 2 · Galería de Huesos',
+            floorTone: '#151621',
+            accent: '#38bdf8',
+            moss: true,
+            cleared: false,
+            pillars: makePillars([[290, 300, 52, 120], [540, 175, 110, 48], [540, WORLD_H - 223, 110, 48], [780, 250, 52, 160]]),
+            torches: [[240, 92], [560, 92], [880, 92], [240, WORLD_H - 92], [880, WORLD_H - 92]],
+            enemies: [
+              { type: 'skeleton', x: 460, y: 330, hp: Math.round(75 * d.enemyHpMult) },
+              { type: 'doubleShooter', x: 710, y: 210, hp: Math.round(80 * d.enemyHpMult) },
+              { type: 'slime', x: 710, y: 460, hp: Math.round(62 * d.enemyHpMult) },
+              { type: 'skeleton', x: 920, y: 330, hp: Math.round(82 * d.enemyHpMult) }
+            ],
+            potions: [{ x: 595, y: 330, heal: 35, kind: 'hp', taken: false }],
+            exit: { x: WORLD_W - 105, y: WORLD_H / 2, r: 34, unlocked: false }
+          },
+          {
+            name: 'Sala 3 · Cripta del Doble Tiro',
+            floorTone: '#141a24',
+            accent: '#a78bfa',
+            moss: true,
+            cleared: false,
+            hasSecret: hasSecretRoom,
+            pillars: makePillars([[340, 170, 58, 92], [340, WORLD_H - 262, 58, 92], [740, 260, 62, 140]]),
+            torches: [[200, 92], [520, 92], [840, 92], [200, WORLD_H - 92], [520, WORLD_H - 92], [840, WORLD_H - 92]],
+            enemies: [
+              { type: 'doubleShooter', x: 580, y: 175, hp: Math.round(85 * d.enemyHpMult) },
+              { type: 'doubleShooter', x: 580, y: 485, hp: Math.round(85 * d.enemyHpMult) },
+              { type: 'charger', x: 860, y: 330, hp: Math.round(95 * d.enemyHpMult) },
+              { type: 'slime', x: 460, y: 330, hp: Math.round(60 * d.enemyHpMult) }
+            ],
+            potions: [
+              { x: 240, y: WORLD_H / 2, heal: 35, kind: 'hp', taken: false },
+              { x: 640, y: WORLD_H / 2, shield: 30, kind: 'shield', taken: false }
+            ],
+            exit: { x: WORLD_W - 105, y: WORLD_H / 2, r: 34, unlocked: false }
+          },
+          {
+            name: 'Sala 4 · Foso de la Embestida',
+            floorTone: '#211419',
+            accent: '#fb7185',
+            moss: false,
+            cleared: false,
+            pillars: makePillars([[420, 285, 68, 90], [660, 180, 56, 56], [660, WORLD_H - 236, 56, 56]]),
+            torches: [[190, 92], [470, 92], [750, 92], [960, 92], [190, WORLD_H - 92], [750, WORLD_H - 92]],
+            enemies: [
+              { type: 'charger', x: 590, y: 165, hp: Math.round(105 * d.enemyHpMult) },
+              { type: 'charger', x: 590, y: 495, hp: Math.round(105 * d.enemyHpMult) },
+              { type: 'doubleShooter', x: 900, y: 210, hp: Math.round(88 * d.enemyHpMult) },
+              { type: 'doubleShooter', x: 900, y: 450, hp: Math.round(88 * d.enemyHpMult) }
+            ],
+            potions: [
+              { x: 260, y: 190, heal: 40, kind: 'hp', taken: false },
+              { x: 260, y: WORLD_H - 190, shield: 35, kind: 'shield', taken: false }
+            ],
+            exit: { x: WORLD_W - 105, y: WORLD_H / 2, r: 34, unlocked: false }
+          },
+          {
+            name: 'Sala 5 · Umbral del Soberano',
+            floorTone: '#1b1224',
+            accent: '#f5c542',
+            moss: false,
+            cleared: false,
+            pillars: makePillars([[360, 190, 64, 64], [360, WORLD_H - 254, 64, 64], [690, 190, 64, 64], [690, WORLD_H - 254, 64, 64]]),
+            torches: [[170, 92], [430, 92], [690, 92], [950, 92], [170, WORLD_H - 92], [950, WORLD_H - 92]],
+            enemies: [
+              { type: 'doubleShooter', x: 530, y: 200, hp: Math.round(90 * d.enemyHpMult) },
+              { type: 'doubleShooter', x: 530, y: 460, hp: Math.round(90 * d.enemyHpMult) },
+              { type: 'charger', x: 770, y: 330, hp: Math.round(110 * d.enemyHpMult) },
+              { type: 'skeleton', x: 890, y: 220, hp: Math.round(85 * d.enemyHpMult) },
+              { type: 'skeleton', x: 890, y: 440, hp: Math.round(85 * d.enemyHpMult) }
+            ],
+            potions: [
+              { x: 250, y: WORLD_H / 2, heal: 45, kind: 'hp', taken: false },
+              { x: 560, y: WORLD_H / 2, shield: 40, kind: 'shield', taken: false }
+            ],
+            exit: { x: WORLD_W - 115, y: WORLD_H / 2, r: 42, unlocked: false, isBossPortal: true, bossTier: 1 }
+          },
+          // === ACTO II (4 Salas nuevas tras derrotar a Paco 1) ===
+          {
+            name: 'Sala 6 · Antesala Carmesí',
+            floorTone: '#231018',
+            accent: '#f43f5e',
+            moss: false,
+            cleared: false,
+            isNewRoom: true,
+            pillars: makePillars([[380, 260, 56, 140], [720, 180, 56, 56], [720, WORLD_H - 236, 56, 56]]),
+            torches: [[200, 92], [560, 92], [920, 92], [200, WORLD_H - 92], [920, WORLD_H - 92]],
+            enemies: [
+              { type: 'turret4', x: 560, y: 330, hp: Math.round(115 * d.enemyHpMult) },
+              { type: 'laserEnemy', x: 860, y: 200, hp: Math.round(105 * d.enemyHpMult) },
+              { type: 'berserker', x: 860, y: 460, hp: Math.round(190 * d.enemyHpMult) }
+            ],
+            potions: [{ x: 240, y: WORLD_H / 2, heal: 40, kind: 'hp', taken: false }],
+            exit: { x: WORLD_W - 105, y: WORLD_H / 2, r: 34, unlocked: false }
+          },
+          {
+            name: 'Sala 7 · Corredor de los Láseres',
+            floorTone: '#1b1024',
+            accent: '#e879f9',
+            moss: false,
+            cleared: false,
+            isNewRoom: true,
+            pillars: makePillars([[320, 175, 60, 80], [320, WORLD_H - 255, 60, 80], [760, 175, 60, 80], [760, WORLD_H - 255, 60, 80]]),
+            torches: [[180, 92], [460, 92], [740, 92], [960, 92], [180, WORLD_H - 92], [960, WORLD_H - 92]],
+            enemies: [
+              { type: 'laserEnemy', x: 560, y: 170, hp: Math.round(110 * d.enemyHpMult) },
+              { type: 'laserEnemy', x: 560, y: 490, hp: Math.round(110 * d.enemyHpMult) },
+              { type: 'turret4', x: 560, y: 330, hp: Math.round(125 * d.enemyHpMult) },
+              { type: 'berserker', x: 900, y: 330, hp: Math.round(210 * d.enemyHpMult) }
+            ],
+            potions: [
+              { x: 240, y: 200, heal: 40, kind: 'hp', taken: false },
+              { x: 240, y: WORLD_H - 200, shield: 35, kind: 'shield', taken: false }
+            ],
+            exit: { x: WORLD_W - 105, y: WORLD_H / 2, r: 34, unlocked: false }
+          },
+          {
+            name: 'Sala 8 · Bastión de los Berserkers',
+            floorTone: '#261412',
+            accent: '#fb923c',
+            moss: false,
+            cleared: false,
+            isNewRoom: true,
+            pillars: makePillars([[520, 285, 80, 90]]),
+            torches: [[190, 92], [560, 92], [930, 92], [190, WORLD_H - 92], [560, WORLD_H - 92], [930, WORLD_H - 92]],
+            enemies: [
+              { type: 'berserker', x: 640, y: 190, hp: Math.round(220 * d.enemyHpMult) },
+              { type: 'berserker', x: 640, y: 470, hp: Math.round(220 * d.enemyHpMult) },
+              { type: 'turret4', x: 910, y: 210, hp: Math.round(120 * d.enemyHpMult) },
+              { type: 'turret4', x: 910, y: 450, hp: Math.round(120 * d.enemyHpMult) }
+            ],
+            potions: [{ x: 250, y: WORLD_H / 2, heal: 45, kind: 'hp', taken: false }],
+            exit: { x: WORLD_W - 105, y: WORLD_H / 2, r: 34, unlocked: false }
+          },
+          {
+            name: 'Sala 9 · Cámara del Renacer',
+            floorTone: '#1f0e1c',
+            accent: '#f5c542',
+            moss: false,
+            cleared: false,
+            isNewRoom: true,
+            pillars: makePillars([[340, 210, 56, 56], [340, WORLD_H - 266, 56, 56], [700, 210, 56, 56], [700, WORLD_H - 266, 56, 56]]),
+            torches: [[170, 92], [430, 92], [690, 92], [950, 92], [170, WORLD_H - 92], [950, WORLD_H - 92]],
+            enemies: [
+              { type: 'laserEnemy', x: 520, y: 185, hp: Math.round(115 * d.enemyHpMult) },
+              { type: 'laserEnemy', x: 520, y: 475, hp: Math.round(115 * d.enemyHpMult) },
+              { type: 'turret4', x: 520, y: 330, hp: Math.round(130 * d.enemyHpMult) },
+              { type: 'berserker', x: 850, y: 240, hp: Math.round(230 * d.enemyHpMult) },
+              { type: 'berserker', x: 850, y: 420, hp: Math.round(230 * d.enemyHpMult) }
+            ],
+            potions: [
+              { x: 230, y: WORLD_H / 2 - 44, heal: 50, kind: 'hp', taken: false },
+              { x: 230, y: WORLD_H / 2 + 44, shield: 45, kind: 'shield', taken: false }
+            ],
+            exit: { x: WORLD_W - 115, y: WORLD_H / 2, r: 42, unlocked: false, isBossPortal: true, bossTier: 2 }
+          }
+        ];
+
+        // 20% de probabilidad de aparecer 1 carta de 5 posibles en cada sala nueva
+        rooms.forEach(r => {
+          if (r.isNewRoom && Math.random() < 0.20) {
+            const card = CARD_POOL[Math.floor(Math.random() * CARD_POOL.length)];
+            r.cardDrop = {
+              ...card,
+              x: WORLD_W * 0.5,
+              y: WORLD_H * 0.5 - (r.pillars.length ? 115 : 0),
+              taken: false
+            };
+          } else {
+            r.cardDrop = null;
+          }
+        });
+
+        secretRoom = {
+          name: 'Habitación Secreta · Cámara del Rayo',
+          floorTone: '#181028',
+          accent: '#facc15',
+          moss: false,
+          pillars: [],
+          torches: [[240, 110], [560, 110], [880, 110], [240, WORLD_H - 110], [880, WORLD_H - 110]],
+          enemies: [],
+          potions: [{ x: WORLD_W / 2, y: WORLD_H / 2, kind: 'speed', duration: 20, taken: false }],
+          exit: { x: WORLD_W / 2, y: WORLD_H - 108, r: 34, unlocked: true, isSecretExit: true }
+        };
+
+        ambientDust = Array.from({ length: 42 }, () => ({
+          x: WALL_T + Math.random() * (WORLD_W - WALL_T * 2),
+          y: WALL_T + Math.random() * (WORLD_H - WALL_T * 2),
+          vx: (Math.random() - 0.5) * 16,
+          vy: -6 - Math.random() * 14,
+          r: 1 + Math.random() * 2.2,
+          alpha: 0.15 + Math.random() * 0.35
+        }));
+      }
+
+      function loadRoom(index) {
+        state.mode = 'dungeon';
+        state.roomIndex = index;
+        inSecretRoom = false;
+        const r = rooms[index];
+        const sourceEnemies = r.cleared ? [] : r.enemies;
+        enemies = sourceEnemies.map((e, idx) => ({
+          id: `${index}-${idx + 1}`,
+          type: e.type,
+          x: e.x,
+          y: e.y,
+          r: e.type === 'berserker' ? 25 : (e.type === 'turret4' ? 22 : (e.type === 'charger' ? 21 : (e.type === 'doubleShooter' || e.type === 'laserEnemy' ? 20 : (e.type === 'slime' ? 18 : 19)))),
+          hp: e.hp,
+          maxHp: e.hp,
+          vx: 0,
+          vy: 0,
+          hitFlash: 0,
+          attackCd: 1.0 + idx * 0.35,
+          phase: Math.random() * Math.PI * 2,
+          telegraphTimer: 0,
+          chargeTimer: 0,
+          chargeDirX: 0,
+          chargeDirY: 0
+        }));
+        potions = r.potions.map(p => ({ ...p }));
+        roomCards = r.cardDrop && !r.cardDrop.taken ? [r.cardDrop] : [];
+        flyingPotions = [];
+        portal = { ...r.exit, unlocked: r.cleared || enemies.length === 0 };
+        secretPortal = r.hasSecret ? { x: WORLD_W / 2, y: 102, r: 32, unlocked: r.cleared || enemies.length === 0, isSecretEntrance: true } : null;
+        enemyBullets = [];
+        playerBolts = [];
+        playerLasers = [];
+        telegraphs = [];
+        lasers = [];
+        capes = [];
+        player.x = 125;
+        player.y = WORLD_H / 2;
+        document.getElementById('roomBadge').textContent = r.name;
+        sfx.playMusic('dungeon');
+      }
+
+      function enterSecretRoom() {
+        inSecretRoom = true;
+        sfx.portal();
+        triggerFlash('#facc15', 0.35);
+        enemies = [];
+        potions = secretRoom.potions;
+        roomCards = [];
+        flyingPotions = [];
+        portal = { ...secretRoom.exit };
+        secretPortal = null;
+        enemyBullets = [];
+        playerBolts = [];
+        playerLasers = [];
+        telegraphs = [];
+        lasers = [];
+        capes = [];
+        player.x = WORLD_W / 2;
+        player.y = WORLD_H - 175;
+        document.getElementById('roomBadge').textContent = secretRoom.name;
+        sfx.playMusic('secret');
+        spawnFloatingText(player.x, player.y - 36, '¡HABITACIÓN SECRETA!', '#facc15', 1.3);
+      }
+
+      // =========================================================================
+      // 5. INICIALIZACIÓN DE BOSSES: PACO 1 Y NUEVO PACO (BOSS 2)
+      // =========================================================================
+      function enterBossArena(tier = 1) {
+        document.getElementById('titleOverlay').classList.add('hidden');
+        document.getElementById('endOverlay').classList.add('hidden');
+        document.getElementById('btnRestartTop').classList.remove('hidden');
+        document.getElementById('tauntBanner').classList.remove('show');
+
+        if (!rooms.length) buildDungeon();
+        state.mode = 'boss';
+        state.bossTier = tier;
+        state.roomIndex = tier === 1 ? 4 : 8;
+        inSecretRoom = false;
+        sfx.portal();
+        sfx.playMusic('boss');
+        triggerFlash(tier === 2 ? '#e11d48' : '#f5c542', 0.45);
+        triggerShake(12);
+
+        enemies = [];
+        potions = [
+          { x: 155, y: WORLD_H / 2 - 48, heal: 40, kind: 'hp', taken: false },
+          { x: 155, y: WORLD_H / 2 + 48, shield: 35, kind: 'shield', taken: false }
+        ];
+        roomCards = [];
+        flyingPotions = [];
+        portal = null;
+        secretPortal = null;
+        enemyBullets = [];
+        playerBolts = [];
+        playerLasers = [];
+        telegraphs = [];
+        lasers = [];
+        shockwaves = [];
+        capes = [];
+
+        const d = DIFFICULTIES[state.diffKey];
+        const maxHp = tier === 2 ? Math.round(d.bossHp * 1.5) : d.bossHp;
+
+        boss = {
+          tier,
+          name: tier === 2 ? 'PACO RENACIDO' : 'PACO, EL SOBERANO',
+          x: WORLD_W * 0.72,
+          y: WORLD_H * 0.5,
+          r: tier === 2 ? 38 : 34,
+          vx: 0,
+          vy: 0,
+          hp: maxHp,
+          maxHp,
+          stun: 0,
+          maxStun: 100,
+          stunTimer: 0,
+          potionThrowTimer: 6.5,
+          phase: 1,
+          phaseTransitionTimer: 0,
+          visorUp: tier === 2,
+          hitFlash: 0,
+          invuln: 0,
+          attackTimer: 1.5,
+          teleportTimer: 5.0,
+          summonTimer: 4.0,
+          waveTimer: 0.7,
+          p3CycleTimer: 6.0,
+          p3Tired: false,
+          p3TiredTimer: 0,
+          patternIndex: 0,
+          spiralAngle: 0,
+          meteorAngle: 0,
+          meteorTimer: 0,
+          punishWindow: 0,
+          capeWave: 0,
+          defeatedTransition: false,
+          sparkles: Array.from({ length: 20 }, () => ({
+            angle: Math.random() * Math.PI * 2,
+            dist: 44 + Math.random() * 34,
+            speed: (0.7 + Math.random() * 1.1) * (Math.random() < 0.5 ? 1 : -1),
+            size: 2 + Math.random() * 3
+          }))
+        };
+
+        player.x = 190;
+        player.y = WORLD_H / 2;
+        document.getElementById('roomBadge').textContent = tier === 2
+          ? 'Trono Carmesí · PACO RENACIDO'
+          : 'Arena Real · PACO, EL SOBERANO';
+        showTaunt(tier === 2
+          ? '¡Te dije que aún no me habías vencido! Prepárate para mi verdadero poder.'
+          : '¡Por fin llega un fan! Intenta no manchar mi capa.');
+      }
+
+      function throwBossPotion() {
+        if (!boss) return;
+        const kind = Math.random() < 0.55 ? 'hp' : 'shield';
+        const tx = Math.max(WALL_T + 70, Math.min(WORLD_W - WALL_T - 70, 180 + Math.random() * (WORLD_W - 360)));
+        const ty = Math.max(WALL_T + 70, Math.min(WORLD_H - WALL_T - 70, 140 + Math.random() * (WORLD_H - 280)));
+        flyingPotions.push({
+          startX: boss.x, startY: boss.y - 18,
+          x: boss.x, y: boss.y - 18,
+          targetX: tx, targetY: ty,
+          t: 0, duration: 0.95,
+          kind, heal: 32, shield: 32
+        });
+        sfx.potion();
+      }
+
+      function showTaunt(text) {
+        const el = document.getElementById('tauntBanner');
+        el.textContent = text;
+        el.classList.add('show');
+        state.tauntTimer = 3.6;
+      }
+
+      // =========================================================================
+      // 6. EFECTOS VISUALES Y COLISIONES
+      // =========================================================================
+      function triggerShake(amount) { state.shake = Math.max(state.shake, amount); }
+      function triggerHitstop(sec) { state.hitstop = Math.max(state.hitstop, sec); }
+      function triggerFlash(color, alpha) {
+        state.flashColor = color;
+        state.flashAlpha = Math.max(state.flashAlpha, alpha);
+      }
+
+      function spawnParticles(x, y, color, count, speed = 180, life = 0.45) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = (0.25 + Math.random() * 0.95) * speed;
+          particles.push({
+            x, y,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp,
+            r: 2 + Math.random() * 4.2,
+            color,
+            life,
+            maxLife: life
+          });
+        }
+      }
+
+      function spawnFloatingText(x, y, text, color = '#fef08a', scale = 1) {
+        floatingTexts.push({ x, y, vy: -52, text, color, life: 0.85, maxLife: 0.85, scale });
+      }
+
+      function resolvePillars(entity) {
+        entity.x = Math.max(WALL_T + entity.r, Math.min(WORLD_W - WALL_T - entity.r, entity.x));
+        entity.y = Math.max(WALL_T + entity.r, Math.min(WORLD_H - WALL_T - entity.r, entity.y));
+        const pillars = (state.mode === 'boss' || inSecretRoom) ? [] : (rooms[state.roomIndex]?.pillars || []);
+        for (const p of pillars) {
+          const cx = Math.max(p.x, Math.min(entity.x, p.x + p.w));
+          const cy = Math.max(p.y, Math.min(entity.y, p.y + p.h));
+          const dx = entity.x - cx;
+          const dy = entity.y - cy;
+          const distSq = dx * dx + dy * dy;
+          if (distSq < entity.r * entity.r) {
+            const dist = Math.sqrt(distSq) || 0.001;
+            const overlap = entity.r - dist;
+            entity.x += (dx / dist) * overlap;
+            entity.y += (dy / dist) * overlap;
+          }
+        }
+      }
+
+      function segmentHitsCircle(x1, y1, x2, y2, cx, cy, r) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy || 1;
+        const t = Math.max(0, Math.min(1, ((cx - x1) * dx + (cy - y1) * dy) / lenSq));
+        const px = x1 + t * dx;
+        const py = y1 + t * dy;
+        const distSq = (cx - px) * (cx - px) + (cy - py) * (cy - py);
+        return distSq <= r * r;
+      }
+
+      function getPlayerDamageMult() {
+        return player.cards.has('fuerza') ? 1.30 : 1.0;
+      }
+
+      function getPlayerSpeedMult() {
+        let m = 1.0;
+        if (player.speedBoostTimer > 0) m *= 1.55;
+        if (player.cards.has('linterna')) m *= 1.20;
+        return m;
+      }
+
+      // =========================================================================
+      // 7. ACCIONES DEL JUGADOR
+      // =========================================================================
+      function performDash() {
+        if (state.mode !== 'dungeon' && state.mode !== 'boss') return;
+        if (player.dashCooldown > 0 || player.dashTimer > 0) return;
+
+        let dx = 0, dy = 0;
+        if (state.keys.has('KeyW') || state.keys.has('ArrowUp')) dy -= 1;
+        if (state.keys.has('KeyS') || state.keys.has('ArrowDown')) dy += 1;
+        if (state.keys.has('KeyA') || state.keys.has('ArrowLeft')) dx -= 1;
+        if (state.keys.has('KeyD') || state.keys.has('ArrowRight')) dx += 1;
+        if (dx === 0 && dy === 0) {
+          dx = Math.cos(player.facing);
+          dy = Math.sin(player.facing);
+        } else {
+          const len = Math.hypot(dx, dy);
+          dx /= len;
+          dy /= len;
+        }
+        player.dashDirX = dx;
+        player.dashDirY = dy;
+        player.dashTimer = 0.17;
+        player.dashCooldown = 0.72;
+        player.invulnTimer = Math.max(player.invulnTimer, 0.28);
+        state.stats.dashes++;
+        sfx.dash();
+        spawnParticles(player.x, player.y, '#38bdf8', 10, 140, 0.3);
+      }
+
+      function performPacoveroTeleport() {
+        if (state.mode !== 'dungeon' && state.mode !== 'boss') return;
+        if (!player.cards.has('pacovero') || player.qCooldown > 0) return;
+
+        let target = null;
+        let bestDist = Infinity;
+        if (boss && !boss.defeatedTransition) {
+          target = boss;
+          bestDist = Math.hypot(boss.x - player.x, boss.y - player.y);
+        }
+        for (const e of enemies) {
+          const d = Math.hypot(e.x - player.x, e.y - player.y);
+          if (d < bestDist) {
+            bestDist = d;
+            target = e;
+          }
+        }
+        if (!target) return;
+
+        const angleFromPlayer = Math.atan2(target.y - player.y, target.x - player.x);
+        const destX = Math.max(WALL_T + player.r + 8, Math.min(WORLD_W - WALL_T - player.r - 8, target.x + Math.cos(angleFromPlayer) * (target.r + 48)));
+        const destY = Math.max(WALL_T + player.r + 8, Math.min(WORLD_H - WALL_T - player.r - 8, target.y + Math.sin(angleFromPlayer) * (target.r + 48)));
+
+        spawnParticles(player.x, player.y, '#a855f7', 16, 180, 0.35);
+        player.x = destX;
+        player.y = destY;
+        resolvePillars(player);
+        player.invulnTimer = Math.max(player.invulnTimer, 0.38);
+        player.qCooldown = 2.6;
+        sfx.dash();
+        spawnParticles(player.x, player.y, '#d8b4fe', 16, 180, 0.35);
+        spawnFloatingText(player.x, player.y - 28, 'PACOVERO!', '#d8b4fe', 1.1);
+      }
+
+      function performSlash() {
+        if (state.mode !== 'dungeon' && state.mode !== 'boss') return;
+        if (player.slashCooldown > 0) return;
+        player.slashTimer = 0.16;
+        player.slashCooldown = 0.29;
+        player.slashAngle = Math.atan2(state.mouse.worldY - player.y, state.mouse.worldX - player.x);
+        player.facing = player.slashAngle;
+        player.slashHitIds.clear();
+        sfx.slash();
+      }
+
+      function performBolt() {
+        if (state.mode !== 'dungeon' && state.mode !== 'boss') return;
+        if (player.boltCooldown > 0) return;
+        player.boltCooldown = 0.52;
+        const angle = Math.atan2(state.mouse.worldY - player.y, state.mouse.worldX - player.x);
+        player.facing = angle;
+        const dmgMult = getPlayerDamageMult();
+
+        // Carta Castaño rojo: los proyectiles se vuelven láseres
+        if (player.cards.has('castano')) {
+          const x1 = player.x + Math.cos(angle) * 20;
+          const y1 = player.y + Math.sin(angle) * 20;
+          const x2 = player.x + Math.cos(angle) * 900;
+          const y2 = player.y + Math.sin(angle) * 900;
+          const dmg = Math.round(30 * dmgMult);
+          playerLasers.push({ x1, y1, x2, y2, life: 0.18, maxLife: 0.18 });
+          sfx.laser();
+
+          for (const e of enemies) {
+            if (segmentHitsCircle(x1, y1, x2, y2, e.x, e.y, e.r + 10)) {
+              e.hp -= dmg;
+              e.hitFlash = 0.14;
+              spawnParticles(e.x, e.y, '#ef4444', 8, 160, 0.28);
+              spawnFloatingText(e.x, e.y - 22, `${dmg}`, '#fca5a5');
+            }
+          }
+          if (boss && !boss.defeatedTransition && segmentHitsCircle(x1, y1, x2, y2, boss.x, boss.y, boss.r + 10)) {
+            sfx.hitEnemy();
+            damageBoss(dmg, false, 28);
+          }
+          return;
+        }
+
+        const speed = 640;
+        playerBolts.push({
+          x: player.x + Math.cos(angle) * 22,
+          y: player.y + Math.sin(angle) * 22,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          r: 7,
+          dmg: Math.round(22 * dmgMult),
+          life: 1.2
+        });
+        sfx.bolt();
+      }
+
+      function damagePlayer(amount, sourceX = null, sourceY = null) {
+        if (player.invulnTimer > 0 || (state.mode !== 'dungeon' && state.mode !== 'boss')) return;
+
+        // Carta Guardia dura: 1 escudo recargable cada 20s que bloquea un golpe completo
+        if (player.guardReady) {
+          player.guardReady = false;
+          player.guardRechargeTimer = 20.0;
+          player.invulnTimer = 0.65;
+          sfx.potion();
+          spawnParticles(player.x, player.y, '#38bdf8', 18, 200, 0.4);
+          spawnFloatingText(player.x, player.y - 34, '¡BLOQUEADO!', '#7dd3fc', 1.2);
+          return;
+        }
+
+        let remaining = amount;
+        if (player.shield > 0) {
+          const absorbed = Math.min(player.shield, remaining);
+          player.shield -= absorbed;
+          remaining -= absorbed;
+          spawnParticles(player.x, player.y, '#38bdf8', 10, 170, 0.35);
+          spawnFloatingText(player.x, player.y - 34, `-${absorbed} ESC`, '#7dd3fc', 1.05);
+        }
+
+        if (remaining > 0) {
+          player.hp = Math.max(0, player.hp - remaining);
+          state.stats.hitsTaken++;
+          triggerHitstop(0.065);
+          triggerShake(11);
+          triggerFlash('#e11d48', 0.34);
+          sfx.playerHurt();
+          spawnParticles(player.x, player.y, '#fb7185', 16, 220, 0.45);
+          spawnFloatingText(player.x, player.y - 24, `-${remaining}`, '#fda4af', 1.2);
+        } else {
+          sfx.hitEnemy();
+          triggerShake(5);
+        }
+
+        player.invulnTimer = 0.78;
+
+        if (sourceX !== null && sourceY !== null) {
+          const a = Math.atan2(player.y - sourceY, player.x - sourceX);
+          player.vx += Math.cos(a) * 240;
+          player.vy += Math.sin(a) * 240;
+        }
+        if (player.hp <= 0) {
+          finishGame(false);
+        }
+      }
+
+      function damageBoss(amount, isHeavy = false, stunGain = 10) {
+        if (!boss || boss.phaseTransitionTimer > 0 || boss.defeatedTransition) return;
+
+        // Paco 2 Fase 3: invulnerable hasta que se canse
+        if (boss.tier === 2 && boss.phase === 3 && !boss.p3Tired) {
+          spawnFloatingText(boss.x + (Math.random() - 0.5) * 24, boss.y - 46, '¡INVENCIBLE!', '#f8fafc', 0.95);
+          return;
+        }
+
+        const isStunned = boss.stunTimer > 0;
+        const mult = isStunned ? 1.5 : (boss.punishWindow > 0 ? 1.25 : 1.0);
+        const finalDmg = Math.round(amount * mult);
+        boss.hp = Math.max(0, boss.hp - finalDmg);
+        boss.hitFlash = 0.11;
+
+        if (!isStunned) {
+          boss.stun = Math.min(boss.maxStun, boss.stun + stunGain);
+          if (boss.stun >= boss.maxStun) {
+            boss.stun = 0;
+            boss.stunTimer = 3.5;
+            enemyBullets = [];
+            telegraphs = [];
+            lasers = [];
+            sfx.phaseShift();
+            triggerShake(14);
+            triggerFlash('#38bdf8', 0.35);
+            spawnParticles(boss.x, boss.y, '#fef08a', 26, 240, 0.65);
+            spawnFloatingText(boss.x, boss.y - 58, '¡ATURDIDO!', '#38bdf8', 1.45);
+            showTaunt('¡¿QUIÉN ME HA DESPEINADO?! ¡Un segundo!');
+          }
+        }
+
+        spawnParticles(boss.x, boss.y, isStunned ? '#38bdf8' : (boss.punishWindow > 0 ? '#fef08a' : '#f5c542'), isHeavy ? 12 : 7, 190, 0.35);
+        spawnFloatingText(
+          boss.x + (Math.random() - 0.5) * 34,
+          boss.y - 36,
+          isStunned ? `${finalDmg}!!` : (boss.punishWindow > 0 ? `${finalDmg}!` : `${finalDmg}`),
+          isStunned ? '#7dd3fc' : (boss.punishWindow > 0 ? '#fef08a' : '#fde047'),
+          isStunned ? 1.45 : (boss.punishWindow > 0 ? 1.3 : 1.0)
+        );
+        if (isHeavy) triggerHitstop(0.035);
+
+        const ratio = boss.hp / boss.maxHp;
+        if (boss.tier === 1) {
+          if (boss.phase === 1 && ratio <= 0.66 && boss.hp > 0) {
+            startBossPhase(2);
+          } else if (boss.phase === 2 && ratio <= 0.33 && boss.hp > 0) {
+            startBossPhase(3);
+          } else if (boss.hp <= 0) {
+            // Paco 1 derrotado -> No es el final, abre las 4 nuevas salas
+            boss.defeatedTransition = true;
+            enemyBullets = [];
+            telegraphs = [];
+            lasers = [];
+            triggerHitstop(0.16);
+            triggerShake(18);
+            triggerFlash('#f5c542', 0.55);
+            spawnParticles(boss.x, boss.y, '#f5c542', 55, 340, 1.0);
+            sfx.phaseShift();
+            showTaunt('¡AÚN NO ME HAS VENCIDO! Cruza el portal si te atreves...');
+            portal = { x: WORLD_W - 115, y: WORLD_H / 2, r: 44, unlocked: true, toAct2: true };
+            boss = null;
+            state.mode = 'dungeon';
+            document.getElementById('roomBadge').textContent = '¡Portal al Acto II abierto!';
+          }
+        } else {
+          // Nuevo Paco (3 fases)
+          if (boss.phase === 1 && ratio <= 0.66 && boss.hp > 0) {
+            startBossPhase(2);
+          } else if (boss.phase === 2 && ratio <= 0.33 && boss.hp > 0) {
+            startBossPhase(3);
+          } else if (boss.hp <= 0) {
+            triggerHitstop(0.18);
+            triggerShake(20);
+            triggerFlash('#fef08a', 0.65);
+            spawnParticles(boss.x, boss.y, '#f5c542', 65, 360, 1.1);
+            spawnParticles(boss.x, boss.y, '#fb7185', 40, 300, 0.9);
+            sfx.victory();
+            finishGame(true);
+          }
+        }
+      }
+
+      function startBossPhase(newPhase) {
+        boss.phase = newPhase;
+        boss.phaseTransitionTimer = 1.35;
+        boss.visorUp = true;
+        boss.attackTimer = 1.0;
+        boss.teleportTimer = newPhase === 4 ? 0.25 : 5.0;
+        boss.punishWindow = 0;
+        boss.p3Tired = false;
+        boss.p3CycleTimer = 6.0;
+        enemyBullets = [];
+        telegraphs = [];
+        lasers = [];
+        capes = [];
+        sfx.phaseShift();
+        triggerShake(16);
+        triggerFlash(newPhase >= 3 ? '#e11d48' : '#f5c542', 0.45);
+        shockwaves.push({ x: boss.x, y: boss.y, r: 24, maxR: 380, life: 0.65, maxLife: 0.65, color: newPhase >= 3 ? '#fb7185' : '#f5c542' });
+
+        if (boss.tier === 2) {
+          const key = newPhase === 2 ? 'p2' : (newPhase === 3 ? 'p3' : 'p1');
+          const pool = TAUNTS_P2_BOSS[key];
+          showTaunt(pool[Math.floor(Math.random() * pool.length)]);
+        } else {
+          const pool = newPhase === 4 ? TAUNTS_P4 : (newPhase === 3 ? TAUNTS_P3 : TAUNTS_P2);
+          showTaunt(pool[Math.floor(Math.random() * pool.length)]);
+        }
+      }
+
+      function summonRandomEnemiesForBoss(count = 2) {
+        const d = DIFFICULTIES[state.diffKey];
+        const types = ['slime', 'skeleton', 'charger', 'laserEnemy', 'berserker', 'turret4'];
+        for (let i = 0; i < count; i++) {
+          if (enemies.length >= 6) break;
+          const type = types[Math.floor(Math.random() * types.length)];
+          const sx = Math.max(WALL_T + 80, Math.min(WORLD_W - WALL_T - 80, boss.x + (Math.random() - 0.5) * 260));
+          const sy = Math.max(WALL_T + 80, Math.min(WORLD_H - WALL_T - 80, boss.y + (Math.random() - 0.5) * 220));
+          const baseHp = type === 'berserker' ? 140 : (type === 'turret4' ? 95 : 70);
+          enemies.push({
+            id: `sum-${Date.now()}-${i}-${Math.random()}`,
+            type,
+            x: sx,
+            y: sy,
+            r: type === 'berserker' ? 24 : (type === 'turret4' ? 22 : 19),
+            hp: Math.round(baseHp * d.enemyHpMult),
+            maxHp: Math.round(baseHp * d.enemyHpMult),
+            vx: 0, vy: 0,
+            hitFlash: 0,
+            attackCd: 1.2 + i * 0.4,
+            phase: Math.random() * Math.PI * 2,
+            telegraphTimer: 0,
+            chargeTimer: 0,
+            chargeDirX: 0,
+            chargeDirY: 0
+          });
+          spawnParticles(sx, sy, '#e11d48', 16, 180, 0.45);
+        }
+      }
+
+      function triggerPhase4TeleportAndLasers() {
+        if (!boss) return;
+        const d = DIFFICULTIES[state.diffKey];
+        spawnParticles(boss.x, boss.y, '#e11d48', 24, 240, 0.45);
+
+        let bestX = WORLD_W * 0.5;
+        let bestY = WORLD_H * 0.5;
+        let bestDist = -1;
+        for (let i = 0; i < 8; i++) {
+          const cx = WALL_T + 110 + Math.random() * (WORLD_W - (WALL_T + 110) * 2);
+          const cy = WALL_T + 100 + Math.random() * (WORLD_H - (WALL_T + 100) * 2);
+          const dist = Math.hypot(cx - player.x, cy - player.y);
+          if (dist > bestDist) { bestDist = dist; bestX = cx; bestY = cy; }
+        }
+        boss.x = bestX;
+        boss.y = bestY;
+        resolvePillars(boss);
+
+        sfx.phaseShift();
+        sfx.laser();
+        triggerShake(15);
+        triggerFlash('#e11d48', 0.35);
+        shockwaves.push({ x: boss.x, y: boss.y, r: 18, maxR: 260, life: 0.45, maxLife: 0.45, color: '#fb7185' });
+        spawnParticles(boss.x, boss.y, '#fef08a', 26, 260, 0.5);
+
+        const toPlayer = Math.atan2(player.y - boss.y, player.x - boss.x);
+        const dmg = Math.round(22 * d.bossDmgMult);
+
+        const eyeOffsets = [-11, 11];
+        const perpX = -Math.sin(toPlayer);
+        const perpY = Math.cos(toPlayer);
+        eyeOffsets.forEach((off, idx) => {
+          lasers.push({
+            x: boss.x + perpX * off,
+            y: boss.y - 10 + perpY * off,
+            angles: [toPlayer + (idx === 0 ? -0.06 : 0.06)],
+            width: 14,
+            life: 0.72, maxLife: 0.72,
+            dmg, hitTick: 0
+          });
+        });
+
+        const fanAngles = [-0.45, -0.22, 0, 0.22, 0.45].map(a => toPlayer + a);
+        const radialAngles = [0, 1, 2, 3, 4, 5].map(k => (Math.PI * 2 * k) / 6 + state.time * 0.5);
+        lasers.push({
+          x: boss.x, y: boss.y,
+          angles: [...fanAngles, ...radialAngles],
+          width: 18,
+          life: 0.65, maxLife: 0.65,
+          dmg: Math.round(19 * d.bossDmgMult),
+          hitTick: 0
+        });
+        boss.punishWindow = 1.25;
+      }
+
+      // =========================================================================
+      // 8. MECÁNICAS DE PACO 1 (4 FASES) Y PACO 2 (3 FASES)
+      // =========================================================================
+      function updateBoss(dt) {
+        if (!boss) return;
+        const d = DIFFICULTIES[state.diffKey];
+        boss.capeWave += dt * (4.5 + boss.phase * 2.2);
+        if (boss.hitFlash > 0) boss.hitFlash = Math.max(0, boss.hitFlash - dt);
+        if (boss.punishWindow > 0) boss.punishWindow = Math.max(0, boss.punishWindow - dt);
+        for (const sp of boss.sparkles) sp.angle += sp.speed * dt * (1 + boss.phase * 0.35);
+
+        if (boss.stunTimer > 0) {
+          boss.stunTimer = Math.max(0, boss.stunTimer - dt);
+          if (boss.stunTimer === 0) boss.attackTimer = 1.2 * d.cooldownMult;
+          return;
+        }
+        if (boss.phaseTransitionTimer > 0) {
+          boss.phaseTransitionTimer = Math.max(0, boss.phaseTransitionTimer - dt);
+          return;
+        }
+
+        boss.potionThrowTimer -= dt;
+        if (boss.potionThrowTimer <= 0) {
+          throwBossPotion();
+          boss.potionThrowTimer = 7.5 + Math.random() * 2.5;
+        }
+
+        // Contacto directo
+        const distP = Math.hypot(player.x - boss.x, player.y - boss.y);
+        if (distP < player.r + boss.r - 4) {
+          damagePlayer(Math.round(14 * d.bossDmgMult), boss.x, boss.y);
+        }
+
+        if (boss.tier === 2) {
+          updateBossTier2(dt, d);
+          return;
+        }
+
+        // Movimiento suave Paco 1
+        const targetX = WORLD_W * 0.5 + Math.cos(state.time * (0.6 + boss.phase * 0.2)) * 210;
+        const targetY = WORLD_H * 0.5 + Math.sin(state.time * (0.95 + boss.phase * 0.24)) * 125;
+        boss.x += (targetX - boss.x) * Math.min(1, dt * 2.0);
+        boss.y += (targetY - boss.y) * Math.min(1, dt * 2.0);
+        resolvePillars(boss);
+
+        if (boss.phase === 4) {
+          boss.teleportTimer -= dt;
+          if (boss.teleportTimer <= 0) {
+            boss.teleportTimer = 5.0;
+            triggerPhase4TeleportAndLasers();
+            if (Math.random() < 0.5) showTaunt(TAUNTS_P4[Math.floor(Math.random() * TAUNTS_P4.length)]);
+          }
+        }
+
+        if (boss.phase >= 3) {
+          boss.meteorAngle += dt * 1.55;
+          boss.meteorTimer -= dt;
+          if (boss.meteorTimer <= 0) {
+            boss.meteorTimer = 0.34 * d.cooldownMult;
+            const a = boss.meteorAngle;
+            enemyBullets.push({
+              x: boss.x + Math.cos(a) * 125, y: boss.y + Math.sin(a) * 125,
+              vx: Math.cos(a + Math.PI / 2) * 135 * d.bulletSpeedMult,
+              vy: Math.sin(a + Math.PI / 2) * 135 * d.bulletSpeedMult,
+              r: 7, dmg: Math.round(12 * d.bossDmgMult), life: 2.2, color: '#fb7185', bounce: false
+            });
+          }
+        }
+
+        boss.attackTimer -= dt;
+        if (boss.attackTimer <= 0) chooseBossAttack(d);
+      }
+
+      function updateBossTier2(dt, d) {
+        const toPlayer = Math.atan2(player.y - boss.y, player.x - boss.x);
+
+        if (boss.phase === 1) {
+          // Fase 1: Invoca 2 enemigos aleatorios y lanza bolas
+          const targetX = WORLD_W * 0.5 + Math.cos(state.time * 0.7) * 230;
+          const targetY = WORLD_H * 0.5 + Math.sin(state.time * 1.0) * 140;
+          boss.x += (targetX - boss.x) * Math.min(1, dt * 2.0);
+          boss.y += (targetY - boss.y) * Math.min(1, dt * 2.0);
+          resolvePillars(boss);
+
+          boss.summonTimer -= dt;
+          if (boss.summonTimer <= 0) {
+            summonRandomEnemiesForBoss(2);
+            boss.summonTimer = 9.0;
+            showTaunt(TAUNTS_P2_BOSS.p1[Math.floor(Math.random() * TAUNTS_P2_BOSS.p1.length)]);
+          }
+
+          boss.attackTimer -= dt;
+          if (boss.attackTimer <= 0) {
+            for (let i = -2; i <= 2; i++) {
+              const a = toPlayer + i * 0.24;
+              enemyBullets.push({
+                x: boss.x, y: boss.y,
+                vx: Math.cos(a) * 255 * d.bulletSpeedMult,
+                vy: Math.sin(a) * 255 * d.bulletSpeedMult,
+                r: 8, dmg: Math.round(14 * d.bossDmgMult), life: 3.2, color: '#fb7185', bounce: false
+              });
+            }
+            sfx.bolt();
+            boss.attackTimer = 2.0 * d.cooldownMult;
+          }
+        } else if (boss.phase === 2) {
+          // Fase 2: Tira su capa, lanza más láseres que nunca y vuela contra ti
+          const speed = 155;
+          boss.x += Math.cos(toPlayer) * speed * dt;
+          boss.y += Math.sin(toPlayer) * speed * dt;
+          resolvePillars(boss);
+
+          boss.attackTimer -= dt;
+          if (boss.attackTimer <= 0) {
+            const pick = boss.patternIndex++ % 3;
+            if (pick === 0) {
+              // Tira su capa como bumerán
+              capes.push({
+                x: boss.x, y: boss.y,
+                vx: Math.cos(toPlayer) * 440,
+                vy: Math.sin(toPlayer) * 440,
+                r: 24, dmg: Math.round(20 * d.bossDmgMult),
+                life: 2.2, returning: false, rot: 0
+              });
+              sfx.slash();
+              boss.attackTimer = 1.6 * d.cooldownMult;
+            } else if (pick === 1) {
+              // Lluvia masiva de láseres
+              sfx.laser();
+              const angles = [];
+              for (let k = 0; k < 8; k++) angles.push(toPlayer + (Math.PI * 2 * k) / 8);
+              lasers.push({
+                x: boss.x, y: boss.y,
+                angles, width: 16,
+                life: 0.65, maxLife: 0.65,
+                dmg: Math.round(22 * d.bossDmgMult), hitTick: 0
+              });
+              boss.attackTimer = 1.8 * d.cooldownMult;
+            } else {
+              // Embestida aérea + láser frontal
+              boss.vx = Math.cos(toPlayer) * 520;
+              boss.vy = Math.sin(toPlayer) * 520;
+              sfx.dash();
+              lasers.push({
+                x: boss.x, y: boss.y,
+                angles: [toPlayer - 0.18, toPlayer, toPlayer + 0.18],
+                width: 14,
+                life: 0.5, maxLife: 0.5,
+                dmg: Math.round(20 * d.bossDmgMult), hitTick: 0
+              });
+              boss.attackTimer = 1.65 * d.cooldownMult;
+            }
+          }
+          boss.x += boss.vx * dt;
+          boss.y += boss.vy * dt;
+          boss.vx *= 0.90;
+          boss.vy *= 0.90;
+          resolvePillars(boss);
+        } else {
+          // Fase 3: En el medio, oleadas de láseres y bolas, INVENCIBLE hasta cansarse
+          const cx = WORLD_W * 0.5;
+          const cy = WORLD_H * 0.5;
+          boss.x += (cx - boss.x) * Math.min(1, dt * 4.5);
+          boss.y += (cy - boss.y) * Math.min(1, dt * 4.5);
+
+          if (boss.p3Tired) {
+            boss.p3TiredTimer -= dt;
+            boss.punishWindow = 0.5;
+            if (boss.p3TiredTimer <= 0) {
+              boss.p3Tired = false;
+              boss.p3CycleTimer = 6.0;
+              showTaunt(TAUNTS_P2_BOSS.p3[0]);
+            }
+          } else {
+            boss.p3CycleTimer -= dt;
+            boss.waveTimer -= dt;
+            if (boss.waveTimer <= 0) {
+              boss.waveTimer = 0.85 * d.cooldownMult;
+              const n = 14;
+              for (let i = 0; i < n; i++) {
+                const a = (Math.PI * 2 * i) / n + state.time * 0.8;
+                enemyBullets.push({
+                  x: boss.x, y: boss.y,
+                  vx: Math.cos(a) * 235 * d.bulletSpeedMult,
+                  vy: Math.sin(a) * 235 * d.bulletSpeedMult,
+                  r: 7, dmg: Math.round(14 * d.bossDmgMult), life: 3.4, color: '#fef08a', bounce: false
+                });
+              }
+              const lAngles = [0, 1, 2, 3, 4, 5].map(k => (Math.PI * 2 * k) / 6 + state.time * 0.9);
+              lasers.push({
+                x: boss.x, y: boss.y,
+                angles: lAngles, width: 15,
+                life: 0.42, maxLife: 0.42,
+                dmg: Math.round(20 * d.bossDmgMult), hitTick: 0
+              });
+              sfx.laser();
+            }
+            if (boss.p3CycleTimer <= 0) {
+              boss.p3Tired = true;
+              boss.p3TiredTimer = 3.8;
+              enemyBullets = [];
+              lasers = [];
+              showTaunt(TAUNTS_P2_BOSS.tired[0]);
+            }
+          }
+        }
+      }
+
+      function chooseBossAttack(d) {
+        const idx = boss.patternIndex % 3;
+        boss.patternIndex++;
+        const toPlayer = Math.atan2(player.y - boss.y, player.x - boss.x);
+
+        if (boss.phase === 1) {
+          if (idx === 0) {
+            sfx.telegraph();
+            const arms = state.diffKey === 'paco' ? 4 : 3;
+            for (let wave = 0; wave < 8; wave++) {
+              telegraphs.push({
+                type: 'burst', x: boss.x, y: boss.y,
+                angle: boss.spiralAngle + wave * 0.38, arms,
+                timer: 0.52 + wave * 0.14,
+                speed: 210 * d.bulletSpeedMult,
+                dmg: Math.round(11 * d.bossDmgMult), color: '#f5c542'
+              });
+            }
+            boss.spiralAngle += 0.85;
+            boss.attackTimer = 2.9 * d.cooldownMult;
+          } else if (idx === 1) {
+            sfx.telegraph();
+            const endX = Math.max(WALL_T + 50, Math.min(WORLD_W - WALL_T - 50, boss.x + Math.cos(toPlayer) * 400));
+            const endY = Math.max(WALL_T + 50, Math.min(WORLD_H - WALL_T - 50, boss.y + Math.sin(toPlayer) * 400));
+            telegraphs.push({ type: 'dashSlash', x1: boss.x, y1: boss.y, x2: endX, y2: endY, width: 56, timer: 0.85, dmg: Math.round(18 * d.bossDmgMult) });
+            boss.punishWindow = 1.25;
+            boss.attackTimer = 2.5 * d.cooldownMult;
+          } else {
+            sfx.telegraph();
+            telegraphs.push({ type: 'ring', x: boss.x, y: boss.y, maxR: 235, timer: 0.78, dmg: Math.round(14 * d.bossDmgMult) });
+            boss.punishWindow = 1.35;
+            boss.attackTimer = 2.6 * d.cooldownMult;
+          }
+        } else if (boss.phase === 2) {
+          if (Math.random() < 0.4) showTaunt(TAUNTS_P2[Math.floor(Math.random() * TAUNTS_P2.length)]);
+          if (idx === 0) {
+            sfx.telegraph();
+            telegraphs.push({ type: 'crossLaser', x: boss.x, y: boss.y, angle: toPlayer + 0.35, timer: 0.95, duration: 0.5, dmg: Math.round(20 * d.bossDmgMult) });
+            boss.punishWindow = 1.1;
+            boss.attackTimer = 2.6 * d.cooldownMult;
+          } else if (idx === 1) {
+            sfx.telegraph();
+            const count = state.diffKey === 'paco' ? 7 : 5;
+            for (let i = 0; i < count; i++) {
+              const a = (Math.PI * 2 * i) / count + Math.random() * 0.2;
+              enemyBullets.push({ x: boss.x, y: boss.y, vx: Math.cos(a) * 230 * d.bulletSpeedMult, vy: Math.sin(a) * 230 * d.bulletSpeedMult, r: 9, dmg: Math.round(12 * d.bossDmgMult), life: 5.0, color: '#f5c542', bounce: true });
+            }
+            boss.punishWindow = 1.25;
+            boss.attackTimer = 2.5 * d.cooldownMult;
+          } else {
+            sfx.telegraph();
+            for (let i = -2; i <= 2; i++) {
+              const a = toPlayer + i * 0.2;
+              enemyBullets.push({ x: boss.x, y: boss.y, vx: Math.cos(a) * 290 * d.bulletSpeedMult, vy: Math.sin(a) * 290 * d.bulletSpeedMult, r: 7, dmg: Math.round(12 * d.bossDmgMult), life: 3.0, color: '#fb7185', bounce: false });
+            }
+            boss.punishWindow = 1.0;
+            boss.attackTimer = 2.2 * d.cooldownMult;
+          }
+        } else if (boss.phase === 3) {
+          if (Math.random() < 0.45) showTaunt(TAUNTS_P3[Math.floor(Math.random() * TAUNTS_P3.length)]);
+          if (idx === 0) {
+            sfx.telegraph();
+            const tx = Math.max(150, Math.min(WORLD_W - 150, player.x + (Math.random() < 0.5 ? -150 : 150)));
+            const ty = Math.max(130, Math.min(WORLD_H - 130, player.y + (Math.random() - 0.5) * 180));
+            telegraphs.push({ type: 'teleportSlash', x: tx, y: ty, r: 115, timer: 0.78, dmg: Math.round(21 * d.bossDmgMult) });
+            boss.punishWindow = 1.2;
+            boss.attackTimer = 2.1 * d.cooldownMult;
+          } else if (idx === 1) {
+            sfx.telegraph();
+            const n = state.diffKey === 'paco' ? 16 : 12;
+            for (let i = 0; i < n; i++) {
+              const a = (Math.PI * 2 * i) / n + state.time;
+              enemyBullets.push({ x: boss.x, y: boss.y, vx: Math.cos(a) * 240 * d.bulletSpeedMult, vy: Math.sin(a) * 240 * d.bulletSpeedMult, r: 6.5, dmg: Math.round(12 * d.bossDmgMult), life: 3.4, color: '#e11d48', bounce: false });
+            }
+            boss.punishWindow = 1.0;
+            boss.attackTimer = 2.0 * d.cooldownMult;
+          } else {
+            sfx.telegraph();
+            telegraphs.push({ type: 'crossLaser', x: boss.x, y: boss.y, angle: toPlayer, timer: 0.82, duration: 0.55, dmg: Math.round(21 * d.bossDmgMult) });
+            boss.punishWindow = 1.1;
+            boss.attackTimer = 2.2 * d.cooldownMult;
+          }
+        } else {
+          sfx.telegraph();
+          const angles = [-0.3, -0.1, 0.1, 0.3].map(off => toPlayer + off);
+          telegraphs.push({ type: 'eyeLasers', x: boss.x, y: boss.y - 10, angles, timer: 0.65, duration: 0.58, dmg: Math.round(22 * d.bossDmgMult) });
+          const n = state.diffKey === 'paco' ? 14 : 10;
+          for (let i = 0; i < n; i++) {
+            const a = (Math.PI * 2 * i) / n + state.time * 0.7;
+            enemyBullets.push({ x: boss.x, y: boss.y, vx: Math.cos(a) * 265 * d.bulletSpeedMult, vy: Math.sin(a) * 265 * d.bulletSpeedMult, r: 6.5, dmg: Math.round(13 * d.bossDmgMult), life: 3.2, color: '#fef08a', bounce: false });
+          }
+          boss.punishWindow = 0.9;
+          boss.attackTimer = 1.75 * d.cooldownMult;
+        }
+      }
+
+      // =========================================================================
+      // 9. BUCLE PRINCIPAL DE ACTUALIZACIÓN
+      // =========================================================================
+      function update(dt) {
+        state.time += dt;
+        if (state.tauntTimer > 0) {
+          state.tauntTimer -= dt;
+          if (state.tauntTimer <= 0) document.getElementById('tauntBanner').classList.remove('show');
+        }
+        if (state.flashAlpha > 0) state.flashAlpha = Math.max(0, state.flashAlpha - dt * 1.6);
+        if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 36);
+        if (state.hitstop > 0) { state.hitstop = Math.max(0, state.hitstop - dt); return; }
+        if (state.mode !== 'dungeon' && state.mode !== 'boss') return;
+        state.runTime += dt;
+
+        // Carta Guardia dura: recarga cada 20s
+        if (player.cards.has('guardia') && !player.guardReady) {
+          player.guardRechargeTimer -= dt;
+          if (player.guardRechargeTimer <= 0) {
+            player.guardReady = true;
+            spawnFloatingText(player.x, player.y - 30, '¡GUARDIA LISTA!', '#7dd3fc', 1.0);
+          }
+        }
+
+        // Actualizar jugador
+        player.facing = Math.atan2(state.mouse.worldY - player.y, state.mouse.worldX - player.x);
+        if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+        if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+        if (player.speedBoostTimer > 0) player.speedBoostTimer = Math.max(0, player.speedBoostTimer - dt);
+        if (player.slashCooldown > 0) player.slashCooldown = Math.max(0, player.slashCooldown - dt);
+        if (player.boltCooldown > 0) player.boltCooldown = Math.max(0, player.boltCooldown - dt);
+        if (player.qCooldown > 0) player.qCooldown = Math.max(0, player.qCooldown - dt);
+
+        if (player.dashTimer > 0) {
+          player.dashTimer = Math.max(0, player.dashTimer - dt);
+          const dashSpeed = 760 * getPlayerSpeedMult();
+          player.x += player.dashDirX * dashSpeed * dt;
+          player.y += player.dashDirY * dashSpeed * dt;
+          player.trail.push({ x: player.x, y: player.y, life: 0.16 });
+        } else {
+          let mx = 0, my = 0;
+          if (state.keys.has('KeyW') || state.keys.has('ArrowUp')) my -= 1;
+          if (state.keys.has('KeyS') || state.keys.has('ArrowDown')) my += 1;
+          if (state.keys.has('KeyA') || state.keys.has('ArrowLeft')) mx -= 1;
+          if (state.keys.has('KeyD') || state.keys.has('ArrowRight')) mx += 1;
+          if (mx !== 0 || my !== 0) { const len = Math.hypot(mx, my); mx /= len; my /= len; }
+          const moveSpeed = 285 * getPlayerSpeedMult();
+          player.vx += (mx * moveSpeed - player.vx) * Math.min(1, dt * 16);
+          player.vy += (my * moveSpeed - player.vy) * Math.min(1, dt * 16);
+          player.x += player.vx * dt;
+          player.y += player.vy * dt;
+        }
+        resolvePillars(player);
+        player.capeWave += dt * 7;
+        player.trail = player.trail.filter(t => (t.life -= dt) > 0);
+
+        for (const dP of ambientDust) {
+          dP.x += dP.vx * dt; dP.y += dP.vy * dt;
+          if (dP.y < WALL_T) { dP.y = WORLD_H - WALL_T; dP.x = WALL_T + Math.random() * (WORLD_W - WALL_T * 2); }
+          if (dP.x < WALL_T) dP.x = WORLD_W - WALL_T;
+          if (dP.x > WORLD_W - WALL_T) dP.x = WALL_T;
+        }
+
+        // Tajo del jugador
+        if (player.slashTimer > 0) {
+          player.slashTimer = Math.max(0, player.slashTimer - dt);
+          const reach = 74;
+          const arcHalf = 1.05;
+          const dmgMult = getPlayerDamageMult();
+          for (const e of enemies) {
+            if (player.slashHitIds.has(e.id)) continue;
+            const dx = e.x - player.x, dy = e.y - player.y;
+            const dist = Math.hypot(dx, dy);
+            const angDiff = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - player.slashAngle), Math.cos(Math.atan2(dy, dx) - player.slashAngle)));
+            if (dist <= reach + e.r && angDiff <= arcHalf) {
+              player.slashHitIds.add(e.id);
+              const dmg = Math.round(32 * dmgMult);
+              e.hp -= dmg; e.hitFlash = 0.14;
+              sfx.hitEnemy();
+              spawnParticles(e.x, e.y, '#fef08a', 8, 160, 0.3);
+              spawnFloatingText(e.x, e.y - 22, `${dmg}`, '#fef08a');
+            }
+          }
+          if (boss && !player.slashHitIds.has('boss')) {
+            const dx = boss.x - player.x, dy = boss.y - player.y;
+            const dist = Math.hypot(dx, dy);
+            const angDiff = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - player.slashAngle), Math.cos(Math.atan2(dy, dx) - player.slashAngle)));
+            if (dist <= reach + boss.r && angDiff <= arcHalf) {
+              player.slashHitIds.add('boss');
+              sfx.hitEnemy();
+              damageBoss(Math.round(36 * dmgMult), true, 14);
+            }
+          }
+        }
+
+        // Láseres del jugador (Castaño rojo)
+        for (let i = playerLasers.length - 1; i >= 0; i--) {
+          playerLasers[i].life -= dt;
+          if (playerLasers[i].life <= 0) playerLasers.splice(i, 1);
+        }
+
+        // Rayos del jugador
+        for (let i = playerBolts.length - 1; i >= 0; i--) {
+          const b = playerBolts[i];
+          b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+          let hit = b.life <= 0 || b.x < WALL_T || b.x > WORLD_W - WALL_T || b.y < WALL_T || b.y > WORLD_H - WALL_T;
+          if (!hit && state.mode === 'dungeon' && !inSecretRoom) {
+            for (const p of rooms[state.roomIndex].pillars) {
+              if (b.x > p.x && b.x < p.x + p.w && b.y > p.y && b.y < p.y + p.h) { hit = true; break; }
+            }
+          }
+          if (!hit) {
+            for (const e of enemies) {
+              if (Math.hypot(e.x - b.x, e.y - b.y) < e.r + b.r) {
+                e.hp -= b.dmg; e.hitFlash = 0.14;
+                sfx.hitEnemy();
+                spawnParticles(b.x, b.y, '#38bdf8', 7, 150, 0.28);
+                spawnFloatingText(e.x, e.y - 20, `${b.dmg}`, '#7dd3fc');
+                hit = true; break;
+              }
+            }
+          }
+          if (!hit && boss && Math.hypot(boss.x - b.x, boss.y - b.y) < boss.r + b.r) {
+            sfx.hitEnemy();
+            damageBoss(b.dmg, false, 26);
+            hit = true;
+          }
+          if (hit) playerBolts.splice(i, 1);
+        }
+
+        // Frascos voladores
+        for (let i = flyingPotions.length - 1; i >= 0; i--) {
+          const fp = flyingPotions[i];
+          fp.t += dt / fp.duration;
+          if (fp.t >= 1) {
+            potions.push({ x: fp.targetX, y: fp.targetY, kind: fp.kind, heal: fp.heal, shield: fp.shield, taken: false });
+            spawnParticles(fp.targetX, fp.targetY, fp.kind === 'shield' ? '#38bdf8' : '#fb7185', 10, 110, 0.35);
+            flyingPotions.splice(i, 1);
+          } else {
+            fp.x = fp.startX + (fp.targetX - fp.startX) * fp.t;
+            fp.y = fp.startY + (fp.targetY - fp.startY) * fp.t;
+          }
+        }
+
+        // Pociones
+        for (const p of potions) {
+          if (!p.taken && Math.hypot(player.x - p.x, player.y - p.y) < player.r + 16) {
+            p.taken = true; sfx.potion();
+            if (p.kind === 'shield') {
+              const add = p.shield || 30;
+              player.shield = Math.min(player.maxShield, player.shield + add);
+              spawnParticles(p.x, p.y, '#38bdf8', 16, 150, 0.45);
+              spawnFloatingText(player.x, player.y - 26, `+${add} ESCUDO`, '#7dd3fc', 1.15);
+            } else if (p.kind === 'speed') {
+              player.speedBoostTimer = p.duration || 20;
+              spawnParticles(p.x, p.y, '#facc15', 22, 190, 0.55);
+              spawnFloatingText(player.x, player.y - 26, '¡VELOCIDAD x1.55 (20s)!', '#fef08a', 1.25);
+            } else {
+              const add = p.heal || 30;
+              player.hp = Math.min(player.maxHp, player.hp + add);
+              spawnParticles(p.x, p.y, '#fb7185', 16, 150, 0.45);
+              spawnFloatingText(player.x, player.y - 26, `+${add} HP`, '#fda4af', 1.15);
+            }
+          }
+        }
+
+        // Recoger Cartas
+        for (const c of roomCards) {
+          if (!c.taken && Math.hypot(player.x - c.x, player.y - c.y) < player.r + 24) {
+            c.taken = true;
+            player.cards.add(c.id);
+            if (c.id === 'guardia') { player.guardReady = true; player.guardRechargeTimer = 0; }
+            sfx.card();
+            triggerFlash(c.color, 0.28);
+            spawnParticles(c.x, c.y, c.color, 28, 220, 0.6);
+            spawnFloatingText(c.x, c.y - 34, `CARTA: ${c.name.toUpperCase()}`, c.color, 1.2);
+            showTaunt(`${c.name}: ${c.desc}`);
+          }
+        }
+
+        // Capas lanzadas por Paco 2
+        for (let i = capes.length - 1; i >= 0; i--) {
+          const c = capes[i];
+          c.life -= dt;
+          c.rot += dt * 12;
+          if (!c.returning && c.life < 1.2 && boss) c.returning = true;
+          if (c.returning && boss) {
+            const a = Math.atan2(boss.y - c.y, boss.x - c.x);
+            c.vx += (Math.cos(a) * 520 - c.vx) * Math.min(1, dt * 6);
+            c.vy += (Math.sin(a) * 520 - c.vy) * Math.min(1, dt * 6);
+          }
+          c.x += c.vx * dt;
+          c.y += c.vy * dt;
+          if (Math.hypot(player.x - c.x, player.y - c.y) < player.r + c.r) {
+            damagePlayer(c.dmg, c.x, c.y);
+          }
+          if (c.life <= 0) capes.splice(i, 1);
+        }
+
+        // Enemigos
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const e = enemies[i];
+          if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
+          e.phase += dt * 4;
+          const dx = player.x - e.x, dy = player.y - e.y;
+          const dist = Math.hypot(dx, dy) || 1;
+
+          if (e.type === 'turret4') {
+            // Inmóvil, lanza 4 bolas
+            e.attackCd -= dt;
+            if (e.attackCd <= 0) {
+              e.attackCd = 2.05;
+              const offset = state.time * 0.5;
+              for (let k = 0; k < 4; k++) {
+                const a = offset + (Math.PI / 2) * k;
+                enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 235, vy: Math.sin(a) * 235, r: 7, dmg: 12, life: 3.2, color: '#fb923c', bounce: false });
+              }
+              sfx.bolt();
+            }
+          } else if (e.type === 'laserEnemy') {
+            const desiredDist = 290;
+            const moveSign = dist > desiredDist + 40 ? 1 : (dist < desiredDist - 50 ? -0.6 : 0);
+            e.x += (dx / dist) * 65 * moveSign * dt;
+            e.y += (dy / dist) * 65 * moveSign * dt;
+            e.attackCd -= dt;
+            if (e.attackCd <= 0 && dist < 640) {
+              e.attackCd = 2.85;
+              const a = Math.atan2(dy, dx);
+              telegraphs.push({ type: 'eyeLasers', x: e.x, y: e.y, angles: [a], timer: 0.65, duration: 0.45, dmg: 16 });
+              sfx.telegraph();
+            }
+          } else if (e.type === 'berserker') {
+            const speed = e.hp < e.maxHp * 0.5 ? 155 : 122;
+            e.vx += ((dx / dist) * speed - e.vx) * Math.min(1, dt * 6);
+            e.vy += ((dy / dist) * speed - e.vy) * Math.min(1, dt * 6);
+            e.x += e.vx * dt; e.y += e.vy * dt;
+          } else if (e.type === 'charger') {
+            if (e.chargeTimer > 0) {
+              e.chargeTimer -= dt;
+              e.x += e.chargeDirX * 420 * dt; e.y += e.chargeDirY * 420 * dt;
+              if (Math.random() < 0.45) spawnParticles(e.x, e.y, '#fb7185', 1, 60, 0.2);
+            } else if (e.telegraphTimer > 0) {
+              e.telegraphTimer -= dt; e.vx *= 0.85; e.vy *= 0.85;
+              if (e.telegraphTimer <= 0) { e.chargeDirX = dx / dist; e.chargeDirY = dy / dist; e.chargeTimer = 0.48; e.attackCd = 2.1; sfx.dash(); }
+            } else {
+              e.vx += ((dx / dist) * 92 - e.vx) * Math.min(1, dt * 5);
+              e.vy += ((dy / dist) * 92 - e.vy) * Math.min(1, dt * 5);
+              e.x += e.vx * dt; e.y += e.vy * dt;
+              e.attackCd -= dt;
+              if (e.attackCd <= 0 && dist < 390) { e.telegraphTimer = 0.58; sfx.telegraph(); }
+            }
+          } else if (e.type === 'doubleShooter') {
+            const desiredDist = 260;
+            const moveSign = dist > desiredDist + 40 ? 1 : (dist < desiredDist - 50 ? -0.7 : 0);
+            e.vx += ((dx / dist) * 72 * moveSign - e.vx) * Math.min(1, dt * 5);
+            e.vy += ((dy / dist) * 72 * moveSign - e.vy) * Math.min(1, dt * 5);
+            e.x += e.vx * dt; e.y += e.vy * dt;
+            e.attackCd -= dt;
+            if (e.attackCd <= 0 && dist < 560) {
+              e.attackCd = 2.45;
+              const baseA = Math.atan2(dy, dx);
+              [-0.14, 0.14].forEach(spread => {
+                enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(baseA + spread) * 265, vy: Math.sin(baseA + spread) * 265, r: 6.5, dmg: 11, life: 2.9, color: '#c084fc', bounce: false });
+              });
+              sfx.bolt();
+            }
+          } else {
+            const speed = e.type === 'slime' ? 95 : 78;
+            e.vx += ((dx / dist) * speed - e.vx) * Math.min(1, dt * 5);
+            e.vy += ((dy / dist) * speed - e.vy) * Math.min(1, dt * 5);
+            e.x += e.vx * dt; e.y += e.vy * dt;
+          }
+          resolvePillars(e);
+
+          if (dist < player.r + e.r) {
+            damagePlayer(e.type === 'berserker' ? 19 : (e.type === 'charger' ? 16 : (e.type === 'slime' ? 10 : 13)), e.x, e.y);
+          }
+
+          if (e.type === 'skeleton') {
+            e.attackCd -= dt;
+            if (e.attackCd <= 0 && dist < 440) {
+              e.attackCd = 2.3;
+              const a = Math.atan2(dy, dx);
+              enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 235, vy: Math.sin(a) * 235, r: 6, dmg: 11, life: 2.8, color: '#e2e8f0', bounce: false });
+            }
+          }
+
+          if (e.hp <= 0) {
+            spawnParticles(e.x, e.y, e.type === 'berserker' ? '#ef4444' : (e.type === 'laserEnemy' ? '#e879f9' : (e.type === 'turret4' ? '#fb923c' : '#4ade80')), 18, 190, 0.45);
+            enemies.splice(i, 1);
+          }
+        }
+
+        if (state.mode === 'dungeon' && !inSecretRoom && enemies.length === 0 && rooms[state.roomIndex]) {
+          rooms[state.roomIndex].cleared = true;
+        }
+
+        // Portal
+        if (state.mode === 'dungeon' && portal) {
+          if (enemies.length === 0) portal.unlocked = true;
+          if (portal.unlocked && Math.hypot(player.x - portal.x, player.y - portal.y) < player.r + portal.r) {
+            if (portal.toAct2) {
+              sfx.portal();
+              loadRoom(5); // Primera de las 4 salas nuevas
+            } else if (portal.isSecretExit) {
+              sfx.portal();
+              loadRoom(state.roomIndex);
+              player.x = WORLD_W / 2;
+              player.y = 165;
+            } else if (portal.isBossPortal) {
+              enterBossArena(portal.bossTier || 1);
+            } else {
+              sfx.portal();
+              loadRoom(state.roomIndex + 1);
+            }
+            return;
+          }
+        }
+
+        if (state.mode === 'dungeon' && !inSecretRoom && secretPortal) {
+          if (enemies.length === 0) secretPortal.unlocked = true;
+          if (secretPortal.unlocked && Math.hypot(player.x - secretPortal.x, player.y - secretPortal.y) < player.r + secretPortal.r) {
+            enterSecretRoom();
+            return;
+          }
+        }
+
+        if (state.mode === 'boss') updateBoss(dt);
+
+        // Telegrafías
+        for (let i = telegraphs.length - 1; i >= 0; i--) {
+          const t = telegraphs[i];
+          t.timer -= dt;
+          if (t.timer <= 0) {
+            if (t.type === 'burst') {
+              for (let k = 0; k < t.arms; k++) {
+                const a = t.angle + (Math.PI * 2 * k) / t.arms;
+                enemyBullets.push({ x: t.x, y: t.y, vx: Math.cos(a) * t.speed, vy: Math.sin(a) * t.speed, r: 7, dmg: t.dmg, life: 3.6, color: t.color, bounce: false });
+              }
+            } else if (t.type === 'dashSlash' && boss) {
+              boss.x = t.x2; boss.y = t.y2;
+              sfx.slash(); triggerShake(12); spawnParticles(boss.x, boss.y, '#f5c542', 20, 240, 0.4);
+              if (segmentHitsCircle(t.x1, t.y1, t.x2, t.y2, player.x, player.y, player.r + t.width * 0.42)) damagePlayer(t.dmg, t.x1, t.y1);
+            } else if (t.type === 'ring') {
+              shockwaves.push({ x: t.x, y: t.y, r: 20, maxR: t.maxR, life: 0.35, maxLife: 0.35, color: '#f5c542' });
+              const distP = Math.hypot(player.x - t.x, player.y - t.y);
+              if (distP <= t.maxR && distP >= t.maxR - 85) damagePlayer(t.dmg, t.x, t.y);
+            } else if (t.type === 'crossLaser') {
+              sfx.laser();
+              lasers.push({ x: t.x, y: t.y, angles: [0, 1, 2, 3].map(k => t.angle + (Math.PI / 2) * k), width: 18, life: t.duration, maxLife: t.duration, dmg: t.dmg, hitTick: 0 });
+            } else if (t.type === 'eyeLasers') {
+              sfx.laser();
+              lasers.push({ x: t.x, y: t.y, angles: t.angles, width: 15, life: t.duration, maxLife: t.duration, dmg: t.dmg, hitTick: 0 });
+            } else if (t.type === 'teleportSlash' && boss) {
+              spawnParticles(boss.x, boss.y, '#a855f7', 16, 200, 0.35);
+              boss.x = t.x; boss.y = t.y;
+              sfx.slash(); triggerShake(11);
+              shockwaves.push({ x: t.x, y: t.y, r: 16, maxR: t.r, life: 0.28, maxLife: 0.28, color: '#fb7185' });
+              if (Math.hypot(player.x - t.x, player.y - t.y) <= t.r + player.r) damagePlayer(t.dmg, t.x, t.y);
+            }
+            telegraphs.splice(i, 1);
+          }
+        }
+
+        // Láseres activos
+        for (let i = lasers.length - 1; i >= 0; i--) {
+          const l = lasers[i];
+          l.life -= dt;
+          l.hitTick = Math.max(0, l.hitTick - dt);
+          const beamAngles = l.angles || [0, 1, 2, 3].map(k => l.angle + (Math.PI / 2) * k);
+          for (const a of beamAngles) {
+            const x2 = l.x + Math.cos(a) * 1400;
+            const y2 = l.y + Math.sin(a) * 1400;
+            if (l.hitTick <= 0 && segmentHitsCircle(l.x, l.y, x2, y2, player.x, player.y, player.r + (l.width || 16) * 0.45)) {
+              damagePlayer(l.dmg, l.x, l.y);
+              l.hitTick = 0.45;
+            }
+          }
+          if (l.life <= 0) lasers.splice(i, 1);
+        }
+
+        // Proyectiles enemigos
+        for (let i = enemyBullets.length - 1; i >= 0; i--) {
+          const b = enemyBullets[i];
+          b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+          if (b.bounce) {
+            if (b.x < WALL_T + b.r || b.x > WORLD_W - WALL_T - b.r) { b.vx *= -1; b.x = Math.max(WALL_T + b.r, Math.min(WORLD_W - WALL_T - b.r, b.x)); }
+            if (b.y < WALL_T + b.r || b.y > WORLD_H - WALL_T - b.r) { b.vy *= -1; b.y = Math.max(WALL_T + b.r, Math.min(WORLD_H - WALL_T - b.r, b.y)); }
+          }
+          if (Math.hypot(player.x - b.x, player.y - b.y) < player.r + b.r - 2) {
+            damagePlayer(b.dmg, b.x, b.y);
+            enemyBullets.splice(i, 1); continue;
+          }
+          if (b.life <= 0 || (!b.bounce && (b.x < WALL_T || b.x > WORLD_W - WALL_T || b.y < WALL_T || b.y > WORLD_H - WALL_T))) enemyBullets.splice(i, 1);
+        }
+
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const s = shockwaves[i]; s.life -= dt; s.r = s.maxR * (1 - s.life / s.maxLife);
+          if (s.life <= 0) shockwaves.splice(i, 1);
+        }
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.94; p.vy *= 0.94; p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i]; ft.y += ft.vy * dt; ft.life -= dt;
+          if (ft.life <= 0) floatingTexts.splice(i, 1);
+        }
+      }
+
+      // =========================================================================
+      // 10. DIBUJO EN CANVAS
+      // =========================================================================
+      function drawDungeonRoom() {
+        const room = inSecretRoom ? secretRoom : rooms[state.roomIndex];
+        const baseFloor = state.mode === 'boss' ? (boss?.tier === 2 ? '#250b16' : '#1b0f22') : (room?.floorTone || '#13101a');
+        const floorGrad = ctx.createRadialGradient(WORLD_W * 0.5, WORLD_H * 0.5, 90, WORLD_W * 0.5, WORLD_H * 0.5, WORLD_W * 0.65);
+        floorGrad.addColorStop(0, '#2c203d');
+        floorGrad.addColorStop(0.55, baseFloor);
+        floorGrad.addColorStop(1, '#08060c');
+        ctx.fillStyle = floorGrad;
+        ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+        const tile = 64;
+        for (let x = WALL_T; x < WORLD_W - WALL_T; x += tile) {
+          for (let y = WALL_T; y < WORLD_H - WALL_T; y += tile) {
+            const hash = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+            const n = hash - Math.floor(hash);
+            ctx.fillStyle = n > 0.55 ? 'rgba(255,255,255,0.036)' : 'rgba(0,0,0,0.12)';
+            ctx.fillRect(x + 2, y + 2, tile - 4, tile - 4);
+            ctx.strokeStyle = state.mode === 'boss' ? 'rgba(245,197,66,0.10)' : 'rgba(255,255,255,0.055)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x, y, tile, tile);
+
+            if (n > 0.85) {
+              ctx.strokeStyle = 'rgba(0,0,0,0.34)';
+              ctx.beginPath();
+              ctx.moveTo(x + 12, y + 16);
+              ctx.lineTo(x + 28, y + 34);
+              ctx.lineTo(x + 22, y + 50);
+              ctx.stroke();
+            }
+            if (room?.moss && state.mode === 'dungeon' && n < 0.14) {
+              ctx.fillStyle = 'rgba(34, 197, 94, 0.18)';
+              ctx.beginPath(); ctx.arc(x + 14, y + 14, 9, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+        }
+
+        // Polvo ambiental luminoso
+        for (const dP of ambientDust) {
+          ctx.fillStyle = `rgba(254, 240, 138, ${dP.alpha * 0.7})`;
+          ctx.beginPath(); ctx.arc(dP.x, dP.y, dP.r, 0, Math.PI * 2); ctx.fill();
+        }
+
+        if (state.mode === 'boss') {
+          const carpetGrad = ctx.createLinearGradient(WALL_T, 0, WORLD_W - WALL_T, 0);
+          carpetGrad.addColorStop(0, 'rgba(127, 29, 29, 0.15)');
+          carpetGrad.addColorStop(0.5, boss?.tier === 2 ? 'rgba(190, 18, 60, 0.55)' : 'rgba(159, 18, 57, 0.45)');
+          carpetGrad.addColorStop(1, 'rgba(127, 29, 29, 0.15)');
+          ctx.fillStyle = carpetGrad;
+          ctx.fillRect(WALL_T + 26, WORLD_H / 2 - 92, WORLD_W - WALL_T * 2 - 52, 184);
+          ctx.strokeStyle = 'rgba(245, 197, 66, 0.58)';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(WALL_T + 30, WORLD_H / 2 - 88, WORLD_W - WALL_T * 2 - 60, 176);
+
+          const sigilPulse = 0.5 + 0.5 * Math.sin(state.time * 2.4);
+          ctx.save();
+          ctx.translate(WORLD_W / 2, WORLD_H / 2);
+          ctx.rotate(state.time * 0.18);
+          ctx.strokeStyle = `rgba(245, 197, 66, ${0.14 + sigilPulse * 0.12})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(0, 0, 155, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(0, 0, 118, 0, Math.PI * 2); ctx.stroke();
+          for (let i = 0; i < 6; i++) {
+            const a = (Math.PI * 2 * i) / 6;
+            ctx.beginPath(); ctx.moveTo(Math.cos(a) * 118, Math.sin(a) * 118);
+            ctx.lineTo(Math.cos(a) * 155, Math.sin(a) * 155); ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // Muros 2.5D con bisel dorado
+        const wallGrad = ctx.createLinearGradient(0, 0, 0, WALL_T);
+        wallGrad.addColorStop(0, '#181224');
+        wallGrad.addColorStop(1, '#312645');
+        ctx.fillStyle = wallGrad;
+        ctx.fillRect(0, 0, WORLD_W, WALL_T);
+        ctx.fillRect(0, WORLD_H - WALL_T, WORLD_W, WALL_T);
+        ctx.fillRect(0, 0, WALL_T, WORLD_H);
+        ctx.fillRect(WORLD_W - WALL_T, 0, WALL_T, WORLD_H);
+
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.fillRect(WALL_T, WALL_T, WORLD_W - WALL_T * 2, 16);
+        ctx.strokeStyle = 'rgba(245,197,66,0.52)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(WALL_T, WALL_T, WORLD_W - WALL_T * 2, WORLD_H - WALL_T * 2);
+
+        if (room && state.mode === 'dungeon') {
+          for (const [tx, ty] of room.torches) {
+            const flicker = 0.86 + Math.sin(state.time * 13 + tx) * 0.14;
+            const g = ctx.createRadialGradient(tx, ty, 3, tx, ty, 112 * flicker);
+            g.addColorStop(0, 'rgba(251, 191, 36, 0.36)');
+            g.addColorStop(0.5, 'rgba(245, 158, 11, 0.12)');
+            g.addColorStop(1, 'rgba(245, 158, 11, 0)');
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(tx, ty, 112 * flicker, 0, Math.PI * 2); ctx.fill();
+
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(tx - 4, ty + 2, 8, 12);
+            const flameGrad = ctx.createRadialGradient(tx, ty - 4, 1, tx, ty - 2, 11 * flicker);
+            flameGrad.addColorStop(0, '#ffffff');
+            flameGrad.addColorStop(0.45, '#fde047');
+            flameGrad.addColorStop(1, '#ea580c');
+            ctx.fillStyle = flameGrad;
+            ctx.beginPath();
+            ctx.moveTo(tx, ty - 14 * flicker);
+            ctx.quadraticCurveTo(tx + 8, ty - 2, tx, ty + 5);
+            ctx.quadraticCurveTo(tx - 8, ty - 2, tx, ty - 14 * flicker);
+            ctx.fill();
+          }
+          for (const p of room.pillars) {
+            ctx.fillStyle = 'rgba(0,0,0,0.48)';
+            ctx.fillRect(p.x + 10, p.y + 12, p.w, p.h);
+            const pGrad = ctx.createLinearGradient(p.x, p.y, p.x + p.w, p.y + p.h);
+            pGrad.addColorStop(0, '#3f3254');
+            pGrad.addColorStop(1, '#20182e');
+            ctx.fillStyle = pGrad;
+            ctx.fillRect(p.x, p.y, p.w, p.h);
+            ctx.strokeStyle = 'rgba(245,197,66,0.42)';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(p.x, p.y, p.w, p.h);
+            ctx.strokeStyle = 'rgba(254,240,138,0.22)';
+            ctx.strokeRect(p.x + 6, p.y + 6, p.w - 12, p.h - 12);
+          }
+        }
+
+        // Pociones
+        for (const p of potions) {
+          if (p.taken) continue;
+          const bob = Math.sin(state.time * 5 + p.x) * 4;
+          const isShield = p.kind === 'shield', isSpeed = p.kind === 'speed';
+          ctx.save();
+          ctx.translate(p.x, p.y + bob);
+          ctx.fillStyle = isSpeed ? 'rgba(250, 204, 21, 0.34)' : (isShield ? 'rgba(56, 189, 248, 0.28)' : 'rgba(244, 63, 94, 0.28)');
+          ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = isSpeed ? '#eab308' : (isShield ? '#0ea5e9' : '#f43f5e');
+          ctx.beginPath(); ctx.arc(0, 2, 10, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillRect(-4, -13, 8, 6);
+          ctx.restore();
+        }
+
+        // Cartas coleccionables en suelo
+        for (const c of roomCards) {
+          if (c.taken) continue;
+          const bob = Math.sin(state.time * 4.5 + c.x) * 5;
+          ctx.save();
+          ctx.translate(c.x, c.y + bob);
+          ctx.fillStyle = c.color;
+          ctx.globalAlpha = 0.25;
+          ctx.beginPath(); ctx.arc(0, 0, 32, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = '#140f20';
+          ctx.strokeStyle = c.color;
+          ctx.lineWidth = 3;
+          ctx.fillRect(-16, -22, 32, 44);
+          ctx.strokeRect(-16, -22, 32, 44);
+          ctx.fillStyle = '#fef08a';
+          ctx.font = 'bold 11px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('★', 0, 4);
+          ctx.font = 'bold 10px Inter, sans-serif';
+          ctx.fillText(c.name, 0, -28);
+          ctx.textAlign = 'left';
+          ctx.restore();
+        }
+
+        // Portales
+        if (state.mode === 'dungeon' && portal) {
+          const pulse = 1 + Math.sin(state.time * 6) * 0.08;
+          ctx.save();
+          ctx.translate(portal.x, portal.y);
+          ctx.fillStyle = portal.unlocked ? (portal.toAct2 || portal.isBossPortal ? 'rgba(225, 29, 72, 0.35)' : (portal.isSecretExit ? 'rgba(250, 204, 21, 0.35)' : 'rgba(56, 189, 248, 0.3)')) : 'rgba(71, 85, 105, 0.25)';
+          ctx.beginPath(); ctx.arc(0, 0, portal.r * pulse, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = portal.unlocked ? (portal.toAct2 || portal.isBossPortal ? '#f5c542' : (portal.isSecretExit ? '#facc15' : '#38bdf8')) : '#64748b';
+          ctx.lineWidth = 3; ctx.stroke();
+          ctx.fillStyle = portal.unlocked ? '#fef08a' : '#94a3b8';
+          ctx.font = 'bold 11px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(portal.toAct2 ? 'ACTO II' : (portal.isSecretExit ? 'VOLVER' : (portal.isBossPortal ? (portal.bossTier === 2 ? 'PACO II' : 'PACO') : (portal.unlocked ? 'SALIDA' : 'CERRADO'))), 0, 4);
+          ctx.restore();
+        }
+
+        if (state.mode === 'dungeon' && !inSecretRoom && secretPortal) {
+          const pulse = 1 + Math.sin(state.time * 7) * 0.1;
+          ctx.save();
+          ctx.translate(secretPortal.x, secretPortal.y);
+          ctx.fillStyle = secretPortal.unlocked ? 'rgba(250, 204, 21, 0.35)' : 'rgba(113, 63, 18, 0.22)';
+          ctx.beginPath(); ctx.arc(0, 0, secretPortal.r * pulse, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = secretPortal.unlocked ? '#facc15' : '#a16207';
+          ctx.lineWidth = 3; ctx.stroke();
+          ctx.fillStyle = '#fef08a';
+          ctx.font = 'bold 10px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(secretPortal.unlocked ? 'SECRETA' : '?', 0, 4);
+          ctx.restore();
+        }
+
+        for (const fp of flyingPotions) {
+          const arcH = Math.sin(fp.t * Math.PI) * 95;
+          ctx.fillStyle = 'rgba(0,0,0,0.35)';
+          ctx.beginPath(); ctx.ellipse(fp.x, fp.y + 8, 10, 5, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.save();
+          ctx.translate(fp.x, fp.y - arcH);
+          ctx.fillStyle = fp.kind === 'shield' ? '#38bdf8' : '#fb7185';
+          ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function drawPlayer() {
+        for (const t of player.trail) {
+          ctx.fillStyle = `rgba(56, 189, 248, ${t.life * 2.5})`;
+          ctx.beginPath(); ctx.arc(t.x, t.y, player.r * 0.9, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.save();
+        ctx.translate(player.x, player.y);
+        if (player.invulnTimer > 0 && Math.floor(state.time * 24) % 2 === 0) ctx.globalAlpha = 0.55;
+        ctx.fillStyle = 'rgba(0,0,0,0.48)';
+        ctx.beginPath(); ctx.ellipse(0, 15, 17, 7, 0, 0, Math.PI * 2); ctx.fill();
+        const wave = Math.sin(player.capeWave) * 5;
+        ctx.fillStyle = '#1d4ed8';
+        ctx.beginPath();
+        ctx.moveTo(-Math.cos(player.facing) * 4, -Math.sin(player.facing) * 4);
+        ctx.lineTo(-Math.cos(player.facing) * 24 + wave, -Math.sin(player.facing) * 24 + 8);
+        ctx.lineTo(-Math.cos(player.facing) * 20 - wave, -Math.sin(player.facing) * 20 - 8);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#3b82f6';
+        ctx.beginPath(); ctx.arc(0, 0, player.r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#bfdbfe'; ctx.lineWidth = 2.5; ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath(); ctx.arc(Math.cos(player.facing) * 8, Math.sin(player.facing) * 8, 5, 0, Math.PI * 2); ctx.fill();
+        if (player.shield > 0 || player.guardReady) {
+          const pulse = 1 + Math.sin(state.time * 8) * 0.05;
+          ctx.strokeStyle = player.guardReady ? 'rgba(250, 204, 21, 0.9)' : 'rgba(56, 189, 248, 0.9)';
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(0, 0, (player.r + 11) * pulse, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+
+        if (player.slashTimer > 0) {
+          ctx.save();
+          ctx.translate(player.x, player.y);
+          ctx.rotate(player.slashAngle);
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.arc(0, 0, 68, -0.95, 0.95); ctx.stroke();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(0, 0, 72, -0.8, 0.8); ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function drawEnemies() {
+        for (const e of enemies) {
+          ctx.save();
+          ctx.translate(e.x, e.y);
+          ctx.fillStyle = 'rgba(0,0,0,0.4)';
+          ctx.beginPath(); ctx.ellipse(0, e.r - 2, e.r * 0.85, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+          if (e.type === 'slime') {
+            const sq = 1 + Math.sin(e.phase) * 0.14;
+            ctx.scale(sq, 2 - sq);
+            ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : '#22c55e';
+            ctx.beginPath(); ctx.arc(0, 0, e.r, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#052e16';
+            ctx.fillRect(-7, -3, 4, 5); ctx.fillRect(3, -3, 4, 5);
+          } else if (e.type === 'turret4') {
+            ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : '#ea580c';
+            ctx.fillRect(-e.r, -e.r, e.r * 2, e.r * 2);
+            ctx.strokeStyle = '#fed7aa'; ctx.lineWidth = 2.5;
+            ctx.strokeRect(-e.r, -e.r, e.r * 2, e.r * 2);
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
+          } else if (e.type === 'laserEnemy') {
+            ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : '#a21caf';
+            ctx.beginPath(); ctx.arc(0, 0, e.r, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#f0abfc'; ctx.lineWidth = 2.5; ctx.stroke();
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath(); ctx.arc(0, -2, 6, 0, Math.PI * 2); ctx.fill();
+          } else if (e.type === 'berserker') {
+            ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : '#991b1b';
+            ctx.beginPath(); ctx.arc(0, 0, e.r, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#f87171'; ctx.lineWidth = 3; ctx.stroke();
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(-10, -6, 6, 5); ctx.fillRect(4, -6, 6, 5);
+          } else if (e.type === 'doubleShooter') {
+            ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : '#7e22ce';
+            ctx.beginPath(); ctx.arc(0, 0, e.r, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#d8b4fe'; ctx.lineWidth = 2; ctx.stroke();
+            ctx.fillStyle = '#f5d0fe';
+            ctx.fillRect(-8, -5, 5, 5); ctx.fillRect(3, -5, 5, 5);
+          } else if (e.type === 'charger') {
+            if (e.telegraphTimer > 0) {
+              ctx.strokeStyle = '#fb7185'; ctx.lineWidth = 3;
+              ctx.beginPath(); ctx.arc(0, 0, e.r + 10, 0, Math.PI * 2); ctx.stroke();
+            }
+            ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : '#be123c';
+            ctx.beginPath(); ctx.arc(0, 0, e.r, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath(); ctx.moveTo(-14, -12); ctx.lineTo(-22, -26); ctx.lineTo(-4, -18); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(14, -12); ctx.lineTo(22, -26); ctx.lineTo(4, -18); ctx.fill();
+          } else {
+            ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : '#cbd5e1';
+            ctx.beginPath(); ctx.arc(0, 0, e.r, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(-7, -4, 5, 5); ctx.fillRect(2, -4, 5, 5);
+          }
+
+          const ratio = Math.max(0, e.hp / e.maxHp);
+          ctx.fillStyle = 'rgba(0,0,0,0.6)';
+          ctx.fillRect(-18, -e.r - 12, 36, 5);
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(-18, -e.r - 12, 36 * ratio, 5);
+          ctx.restore();
+        }
+      }
+
+      function drawPaco() {
+        if (!boss) return;
+        ctx.save();
+        ctx.translate(boss.x, boss.y);
+
+        // Sombra de contacto + anillo de suelo
+        ctx.fillStyle = 'rgba(0,0,0,0.52)';
+        ctx.beginPath(); ctx.ellipse(0, 28, 42, 14, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = boss.tier === 2 ? 'rgba(244,63,94,0.45)' : 'rgba(245,197,66,0.35)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(0, 28, 48 + Math.sin(state.time * 6) * 4, 17, 0, 0, Math.PI * 2); ctx.stroke();
+
+        const auraR = 72 + Math.sin(state.time * 5) * 10 + (boss.phase - 1) * 14;
+        const aura = ctx.createRadialGradient(0, 0, 16, 0, 0, auraR);
+        aura.addColorStop(0, boss.tier === 2 || boss.phase >= 3 ? 'rgba(225, 29, 72, 0.55)' : 'rgba(245, 197, 66, 0.46)');
+        aura.addColorStop(1, 'rgba(245, 197, 66, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath(); ctx.arc(0, 0, auraR, 0, Math.PI * 2); ctx.fill();
+
+        // Destellos orbitales de Paco
+        for (const sp of boss.sparkles) {
+          const sx = Math.cos(sp.angle) * sp.dist;
+          const sy = Math.sin(sp.angle) * sp.dist * 0.7;
+          ctx.fillStyle = boss.tier === 2 ? '#fda4af' : '#fef08a';
+          ctx.beginPath();
+          ctx.moveTo(sx, sy - sp.size * 1.6); ctx.lineTo(sx + sp.size * 0.65, sy);
+          ctx.lineTo(sx, sy + sp.size * 1.6); ctx.lineTo(sx - sp.size * 0.65, sy);
+          ctx.closePath(); ctx.fill();
+        }
+
+        if (boss.tier === 2 && boss.phase === 3 && !boss.p3Tired) {
+          ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(0, 0, boss.r + 18, 0, Math.PI * 2); ctx.stroke();
+        }
+
+        ctx.fillStyle = boss.tier === 2 ? '#7f1d1d' : (boss.phase >= 3 ? '#9f1239' : '#be123c');
+        ctx.beginPath();
+        ctx.moveTo(-26, -6);
+        for (let i = 0; i <= 8; i++) {
+          const t = i / 8;
+          ctx.lineTo(-26 - t * 34, -22 + t * 56 + Math.sin(boss.capeWave + t * 4.2) * (6 + t * 10));
+        }
+        ctx.lineTo(24, 24); ctx.lineTo(26, -6); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 2.5; ctx.stroke();
+
+        ctx.fillStyle = boss.hitFlash > 0 ? '#ffffff' : '#1e1b4b';
+        ctx.beginPath(); ctx.ellipse(0, 8, 28, 24, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 2.5; ctx.stroke();
+
+        ctx.fillStyle = boss.hitFlash > 0 ? '#ffffff' : '#fed7aa';
+        ctx.beginPath();
+        ctx.moveTo(-18, -22); ctx.lineTo(18, -22); ctx.lineTo(14, 6); ctx.lineTo(0, 18); ctx.lineTo(-14, 6);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 1.8; ctx.stroke();
+
+        const visorY = boss.visorUp ? -24 : -10;
+        ctx.fillStyle = boss.tier === 2 || boss.phase >= 3 ? '#e11d48' : '#09090b';
+        ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 2;
+        ctx.fillRect(-19, visorY - 6, 16, 11); ctx.strokeRect(-19, visorY - 6, 16, 11);
+        ctx.fillRect(3, visorY - 6, 16, 11); ctx.strokeRect(3, visorY - 6, 16, 11);
+
+        ctx.fillStyle = boss.hitFlash > 0 ? '#ffffff' : '#18181b';
+        ctx.beginPath();
+        ctx.moveTo(-22, -16);
+        ctx.bezierCurveTo(-34, -48, 22, -64, 34, -34);
+        ctx.bezierCurveTo(28, -18, 12, -18, -22, -16);
+        ctx.fill();
+        ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 2; ctx.stroke();
+
+        if (boss.stunTimer > 0) {
+          for (let i = 0; i < 4; i++) {
+            const a = state.time * 6 + (Math.PI * 2 * i) / 4;
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath(); ctx.arc(Math.cos(a) * 32, -58 + Math.sin(a) * 10, 5, 0, Math.PI * 2); ctx.fill();
+          }
+        } else if (boss.p3Tired) {
+          ctx.fillStyle = '#fef08a';
+          ctx.font = 'bold 12px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('¡CANSADO! ¡ATACA!', 0, -68);
+        }
+        ctx.restore();
+      }
+
+      function drawTelegraphsAndLasers() {
+        for (const l of playerLasers) {
+          const alpha = l.life / l.maxLife;
+          ctx.save();
+          ctx.strokeStyle = `rgba(239, 68, 68, ${alpha})`;
+          ctx.lineWidth = 10 * alpha + 2;
+          ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); ctx.stroke();
+          ctx.strokeStyle = `rgba(254, 240, 138, ${alpha})`;
+          ctx.lineWidth = 3 * alpha + 1;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (const c of capes) {
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.rotate(c.rot);
+          ctx.fillStyle = '#be123c';
+          ctx.strokeStyle = '#f5c542';
+          ctx.lineWidth = 2.5;
+          ctx.fillRect(-20, -14, 40, 28);
+          ctx.strokeRect(-20, -14, 40, 28);
+          ctx.restore();
+        }
+
+        for (const t of telegraphs) {
+          ctx.save();
+          if (t.type === 'dashSlash') {
+            ctx.strokeStyle = 'rgba(225, 29, 72, 0.35)'; ctx.lineWidth = t.width;
+            ctx.beginPath(); ctx.moveTo(t.x1, t.y1); ctx.lineTo(t.x2, t.y2); ctx.stroke();
+          } else if (t.type === 'ring') {
+            ctx.strokeStyle = 'rgba(245, 197, 66, 0.75)'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(t.x, t.y, t.maxR, 0, Math.PI * 2); ctx.stroke();
+          } else if (t.type === 'crossLaser') {
+            for (let k = 0; k < 4; k++) {
+              const a = t.angle + (Math.PI / 2) * k;
+              ctx.strokeStyle = 'rgba(225, 29, 72, 0.45)'; ctx.lineWidth = 10;
+              ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(t.x + Math.cos(a) * 1400, t.y + Math.sin(a) * 1400); ctx.stroke();
+            }
+          } else if (t.type === 'eyeLasers') {
+            for (const a of t.angles) {
+              ctx.strokeStyle = 'rgba(254, 240, 138, 0.55)'; ctx.lineWidth = 6;
+              ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(t.x + Math.cos(a) * 1400, t.y + Math.sin(a) * 1400); ctx.stroke();
+            }
+          } else if (t.type === 'teleportSlash') {
+            ctx.fillStyle = 'rgba(225, 29, 72, 0.18)'; ctx.strokeStyle = '#fb7185'; ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        for (const l of lasers) {
+          const alpha = l.life / l.maxLife;
+          const beamAngles = l.angles || [0, 1, 2, 3].map(k => l.angle + (Math.PI / 2) * k);
+          const baseW = l.width || 18;
+          ctx.save();
+          for (const a of beamAngles) {
+            ctx.strokeStyle = `rgba(225, 29, 72, ${alpha * 0.85})`; ctx.lineWidth = baseW * alpha + 4;
+            ctx.beginPath(); ctx.moveTo(l.x, l.y); ctx.lineTo(l.x + Math.cos(a) * 1400, l.y + Math.sin(a) * 1400); ctx.stroke();
+            ctx.strokeStyle = `rgba(254, 240, 138, ${alpha})`; ctx.lineWidth = Math.max(2, baseW * 0.32 * alpha + 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        for (const s of shockwaves) {
+          ctx.save(); ctx.strokeStyle = s.color; ctx.globalAlpha = s.life / s.maxLife; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+        }
+      }
+
+      function drawHUD() {
+        if (state.mode !== 'dungeon' && state.mode !== 'boss') return;
+        const px = 22, py = 20, pw = 230, ph = 18;
+        ctx.fillStyle = 'rgba(10, 8, 16, 0.82)';
+        ctx.fillRect(px - 2, py - 2, pw + 4, ph + 4);
+        ctx.fillStyle = '#e11d48';
+        ctx.fillRect(px, py, pw * (player.hp / player.maxHp), ph);
+        ctx.strokeStyle = 'rgba(245,197,66,0.6)'; ctx.lineWidth = 1.5;
+        ctx.strokeRect(px - 2, py - 2, pw + 4, ph + 4);
+        ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 11px Inter, sans-serif';
+        ctx.fillText(`HP ${player.hp}/${player.maxHp}${player.shield > 0 ? `  +${player.shield} ESC` : ''}`, px + 8, py + 13);
+
+        if (player.shield > 0) {
+          ctx.fillStyle = '#0ea5e9';
+          ctx.fillRect(px, py + ph + 3, pw * (player.shield / player.maxShield), 5);
+        }
+
+        const cdY = 48;
+        const drawCd = (x, label, ratio, col) => {
+          ctx.fillStyle = 'rgba(10,8,16,0.8)'; ctx.fillRect(x, cdY, 72, 12);
+          ctx.fillStyle = col; ctx.fillRect(x, cdY, 72 * Math.max(0, Math.min(1, ratio)), 12);
+          ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.strokeRect(x, cdY, 72, 12);
+          ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 9px Inter, sans-serif';
+          ctx.fillText(label, x + 5, cdY + 9);
+        };
+        drawCd(px, 'DASH', 1 - player.dashCooldown / 0.72, '#38bdf8');
+        drawCd(px + 79, player.cards.has('castano') ? 'LÁSER' : 'RAYO', 1 - player.boltCooldown / 0.52, '#a78bfa');
+        if (player.cards.has('pacovero')) {
+          drawCd(px + 158, 'Q TP', 1 - player.qCooldown / 2.6, '#d8b4fe');
+        }
+        if (player.cards.has('guardia')) {
+          ctx.fillStyle = player.guardReady ? '#7dd3fc' : '#94a3b8';
+          ctx.font = 'bold 10px Inter, sans-serif';
+          ctx.fillText(player.guardReady ? 'GUARDIA: LISTA' : `GUARDIA: ${Math.ceil(player.guardRechargeTimer)}s`, px, 76);
+        }
+
+        if (boss && state.mode === 'boss') {
+          const bw = Math.min(600, WORLD_W - 420);
+          const bx = (WORLD_W - bw) / 2, by = 22;
+          const ratio = Math.max(0, boss.hp / boss.maxHp);
+          ctx.fillStyle = 'rgba(10, 8, 16, 0.88)';
+          ctx.fillRect(bx - 3, by - 3, bw + 6, 24);
+          const grad = ctx.createLinearGradient(bx, by, bx + bw, by);
+          grad.addColorStop(0, '#9f1239'); grad.addColorStop(0.5, '#e11d48'); grad.addColorStop(1, '#f5c542');
+          ctx.fillStyle = grad;
+          ctx.fillRect(bx, by, bw * ratio, 18);
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2;
+          const dividers = boss.tier === 1 ? [0.16, 0.33, 0.66] : [0.33, 0.66];
+          dividers.forEach(seg => {
+            const sx = bx + bw * seg;
+            ctx.beginPath(); ctx.moveTo(sx, by - 2); ctx.lineTo(sx, by + 20); ctx.stroke();
+          });
+          ctx.strokeRect(bx - 3, by - 3, bw + 6, 24);
+          const stunRatio = boss.stunTimer > 0 ? (boss.stunTimer / 3.5) : (boss.stun / boss.maxStun);
+          ctx.fillStyle = 'rgba(10, 8, 16, 0.88)'; ctx.fillRect(bx, by + 24, bw, 8);
+          ctx.fillStyle = boss.stunTimer > 0 ? '#38bdf8' : '#f5c542';
+          ctx.fillRect(bx, by + 24, bw * Math.max(0, Math.min(1, stunRatio)), 8);
+          ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.strokeRect(bx, by + 24, bw, 8);
+          ctx.fillStyle = boss.stunTimer > 0 ? '#7dd3fc' : '#fef08a';
+          ctx.font = '800 12px Cinzel, serif'; ctx.textAlign = 'center';
+          const totalPhases = boss.tier === 1 ? 4 : 3;
+          ctx.fillText(
+            boss.stunTimer > 0 ? `${boss.name} ATURDIDO (${boss.stunTimer.toFixed(1)}s)` : `${boss.name} · FASE ${boss.phase}/${totalPhases}`,
+            bx + bw / 2, by + 48
+          );
+          ctx.textAlign = 'left';
+        }
+      }
+
+      function render() {
+        ctx.save();
+        const scale = Math.min(canvas.width / WORLD_W, canvas.height / WORLD_H);
+        const offsetX = (canvas.width - WORLD_W * scale) * 0.5;
+        const offsetY = (canvas.height - WORLD_H * scale) * 0.5;
+        ctx.fillStyle = '#07060b';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.translate(offsetX, offsetY);
+        ctx.scale(scale, scale);
+        if (state.shake > 0) ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+
+        drawDungeonRoom();
+        drawTelegraphsAndLasers();
+
+        for (const b of playerBolts) {
+          ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.5, 0, Math.PI * 2); ctx.fill();
+        }
+        for (const b of enemyBullets) {
+          ctx.fillStyle = b.color || '#fb7185'; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.42, 0, Math.PI * 2); ctx.fill();
+        }
+        drawEnemies();
+        if (state.mode === 'boss') drawPaco();
+        drawPlayer();
+
+        for (const p of particles) {
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        for (const ft of floatingTexts) {
+          ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+          ctx.fillStyle = ft.color; ctx.font = `900 ${Math.round(15 * ft.scale)}px Inter, sans-serif`;
+          ctx.textAlign = 'center'; ctx.fillText(ft.text, ft.x, ft.y);
+        }
+        ctx.globalAlpha = 1; ctx.textAlign = 'left';
+        drawHUD();
+        if (state.flashAlpha > 0) {
+          ctx.fillStyle = state.flashColor; ctx.globalAlpha = state.flashAlpha;
+          ctx.fillRect(0, 0, WORLD_W, WORLD_H); ctx.globalAlpha = 1;
+        }
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 11. FLUJO DE PARTIDA, CONTROLES Y RESIZE
+      // =========================================================================
+      function startGame() {
+        document.getElementById('titleOverlay').classList.add('hidden');
+        document.getElementById('endOverlay').classList.add('hidden');
+        document.getElementById('btnRestartTop').classList.remove('hidden');
+        document.getElementById('tauntBanner').classList.remove('show');
+
+        state.mode = 'dungeon';
+        state.bossTier = 1;
+        state.runTime = 0;
+        state.stats = { dashes: 0, hitsTaken: 0 };
+        particles = []; floatingTexts = []; shockwaves = []; capes = [];
+        boss = null;
+
+        player.hp = player.maxHp; player.shield = 0;
+        player.vx = 0; player.vy = 0;
+        player.dashTimer = 0; player.dashCooldown = 0;
+        player.invulnTimer = 0; player.speedBoostTimer = 0;
+        player.slashCooldown = 0; player.boltCooldown = 0; player.qCooldown = 0;
+        player.guardRechargeTimer = 0; player.guardReady = false;
+        player.cards.clear();
+        player.trail = [];
+        inSecretRoom = false;
+
+        buildDungeon();
+        loadRoom(0);
+      }
+
+      function finishGame(victory) {
+        state.mode = victory ? 'victory' : 'defeat';
+        document.getElementById('tauntBanner').classList.remove('show');
+        const badge = document.getElementById('endBadge');
+        const title = document.getElementById('endTitle');
+        const sub = document.getElementById('endSubtitle');
+
+        if (victory) {
+          badge.className = 'inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest mb-2 bg-amber-500/20 border border-amber-400/50 text-amber-200';
+          badge.textContent = 'VICTORIA SUPREMA';
+          title.textContent = 'PACO HA CAÍDO DE VERDAD';
+          sub.textContent = 'Has derrotado al Soberano en sus dos formas. La mazmorra ahora es tuya.';
+        } else {
+          badge.className = 'inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest mb-2 bg-rose-500/20 border border-rose-400/50 text-rose-200';
+          badge.textContent = 'DERROTA';
+          title.textContent = 'DESLUMBRADO';
+          sub.textContent = 'Paco te manda saludos desde su espejo de oro.';
+        }
+
+        document.getElementById('statTime').textContent = `${state.runTime.toFixed(1)}s`;
+        document.getElementById('statDashes').textContent = String(state.stats.dashes);
+        document.getElementById('statHits').textContent = String(state.stats.hitsTaken);
+        document.getElementById('statDiff').textContent = DIFFICULTIES[state.diffKey].label;
+        document.getElementById('endOverlay').classList.remove('hidden');
+      }
+
+      function resizeCanvas() {
+        const rect = frameEl.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.max(320, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(200, Math.floor(rect.height * dpr));
+      }
+
+      function updateMouseWorld(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = canvas.width / rect.width;
+        const cx = (clientX - rect.left) * dpr;
+        const cy = (clientY - rect.top) * dpr;
+        const scale = Math.min(canvas.width / WORLD_W, canvas.height / WORLD_H);
+        const offsetX = (canvas.width - WORLD_W * scale) * 0.5;
+        const offsetY = (canvas.height - WORLD_H * scale) * 0.5;
+        state.mouse.worldX = (cx - offsetX) / scale;
+        state.mouse.worldY = (cy - offsetY) / scale;
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('keydown', (e) => {
+        state.keys.add(e.code);
+        if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+        if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') performDash();
+        if (e.code === 'KeyJ' || e.code === 'KeyZ') performSlash();
+        if (e.code === 'KeyK' || e.code === 'KeyX') performBolt();
+        if (e.code === 'KeyQ') performPacoveroTeleport();
+      });
+      window.addEventListener('keyup', (e) => state.keys.delete(e.code));
+
+      canvas.addEventListener('mousemove', (e) => updateMouseWorld(e.clientX, e.clientY));
+      canvas.addEventListener('mousedown', (e) => {
+        updateMouseWorld(e.clientX, e.clientY);
+        if (e.button === 0) performSlash();
+        if (e.button === 2) performBolt();
+      });
+      canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches[0]) { updateMouseWorld(e.touches[0].clientX, e.touches[0].clientY); performSlash(); }
+      }, { passive: true });
+
+      document.querySelectorAll('.diff-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('diff-active'));
+          btn.classList.add('diff-active');
+          state.diffKey = btn.dataset.diff;
+        });
+      });
+
+      document.getElementById('btnStart').addEventListener('click', startGame);
+      document.getElementById('btnRetry').addEventListener('click', startGame);
+      document.getElementById('btnRestartTop').addEventListener('click', startGame);
+      document.getElementById('btnSecretBoss').addEventListener('click', () => {
+        state.runTime = 0; state.stats = { dashes: 0, hitsTaken: 0 };
+        particles = []; floatingTexts = []; shockwaves = [];
+        player.hp = player.maxHp; player.shield = 0;
+        player.vx = 0; player.vy = 0;
+        player.dashTimer = 0; player.dashCooldown = 0;
+        player.invulnTimer = 0; player.speedBoostTimer = 0;
+        player.slashCooldown = 0; player.boltCooldown = 0; player.qCooldown = 0;
+        player.trail = [];
+        enterBossArena(1);
+      });
+
+      document.getElementById('btnAudio').addEventListener('click', () => {
+        const muted = sfx.toggleMute();
+        document.getElementById('audioIcon').textContent = muted ? '🔇' : '🔊';
+        document.getElementById('audioLabel').textContent = muted ? 'Audio OFF' : 'Audio ON';
+      });
+
+      resizeCanvas();
+      buildDungeon();
+      loadRoom(0);
+
+      let lastTs = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTs) / 1000);
+        lastTs = now;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
